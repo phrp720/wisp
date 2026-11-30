@@ -115,6 +115,22 @@ describe("planPipeline", () => {
     expect(plan.map((step) => step.deps)).toEqual([[], [key("postgres")], [key("postgres"), key("port 5432")], [key("postgres"), key("port 5432"), key("pnpm dev")]]);
   });
 
+  it("keeps, for each step, the chain of pipelines that brought it in", async () => {
+    const ws = workspace({
+      pipelines: [
+        { label: "Database", steps: [{ run: "postgres" }] },
+        { label: "Backend", steps: [{ pipeline: "Database" }, { run: "api" }] },
+        { label: "Up", steps: [{ pipeline: "Backend" }, { run: "web" }] },
+      ],
+    });
+    const plan = await planPipeline(ws, resolvePipeline(ws, "Up"));
+    expect(plan.map((step) => [step.target.label, step.pipeline, step.via])).toEqual([
+      ["postgres", "Database", ["Backend", "Database"]],
+      ["api", "Backend", ["Backend"]],
+      ["web", "Up", undefined],
+    ]);
+  });
+
   it("refuses a cycle before anything runs", async () => {
     const ws = workspace({ pipelines: [{ label: "a", steps: [{ pipeline: "b" }] }, { label: "b", steps: [{ pipeline: "a" }] }] });
     await expect(planPipeline(ws, resolvePipeline(ws, "a"))).rejects.toThrow("These pipelines need each other: a → b → a");

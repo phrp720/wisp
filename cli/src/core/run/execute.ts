@@ -81,8 +81,10 @@ export async function runPlan(
 
   const owned = (result: TargetResult, at: number): HistoryStep => {
     const owner = steps[at]?.pipeline;
+    const via = steps[at]?.via ?? [];
     const waits = waitsOn[at] ?? [];
-    return { ...toHistoryStep(result), stage: stageAt[at] ?? 1, at, ...(waits.length > 0 ? { waits } : {}), ...(owner && owner !== options.label.replace(/ \((retry|down)\)$/, "") ? { pipeline: owner } : {}) };
+    const nested = owner && owner !== base;
+    return { ...toHistoryStep(result), stage: stageAt[at] ?? 1, at, ...(waits.length > 0 ? { waits } : {}), ...(nested ? { pipeline: owner } : {}), ...(nested && via.length > 1 ? { via } : {}) };
   };
   const entry = (done: { ok: boolean; running: boolean }): HistoryEntry => ({
     id: historyId as string,

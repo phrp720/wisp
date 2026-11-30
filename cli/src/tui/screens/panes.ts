@@ -85,25 +85,58 @@ function nestNeededPipelines(groups: Map<string, { group: PaneGroup; members: Pa
   for (const [key, found] of groups) {
     const { pipeline, workspace } = found.group;
     if (!pipeline || !workspace || !groups.has(key)) continue;
-    const entry = history.find((candidate) => candidate.workspace === workspace && baseLabel(candidate.pipeline) === pipeline);
-    if (!entry) continue;
-    for (const member of [...found.members]) {
-      if (member.type !== "step" || member.step.kind !== "pipeline" || member.entry !== entry) continue;
-      const neededKey = `${workspace}#${member.step.label}`;
+    const entry = history.find((candidate) => candidate.workspace === workspace && !candidate.pipeline.endsWith(" (down)") && baseLabel(candidate.pipeline) === pipeline);
+    type Live = PaneItem & { type: "run" | "container" };
+    const live = new Map<string, Live[]>();
+    const moved = new Set<string>();
+    const liveOf = (name: string): Live[] => {
+      const neededKey = `${workspace}#${name}`;
+      const known = live.get(neededKey);
+      if (known) return known;
       const needed = groups.get(neededKey);
-      if (!needed || neededKey === key) continue;
-      // Only when this run is the newest that touched it: run on its own later, it's its own.
-      const latest = history.find(
-        (candidate) => candidate.workspace === workspace && (baseLabel(candidate.pipeline) === member.step.label || candidate.steps.some((step) => step.pipeline === member.step.label)),
-      );
-      if (latest !== entry) continue;
-      const inside = needed.members.filter((item) => item.type === "run" || item.type === "container").map((item) => ({ ...item, group: key, depth: 2 }));
-      if (inside.length === 0) continue;
-      const position = found.members.indexOf(member);
-      found.members.splice(position + 1, 0, ...inside);
-      groups.delete(neededKey);
+      const latest = history.find((candidate) => candidate.workspace === workspace && (baseLabel(candidate.pipeline) === name || candidate.steps.some((step) => step.pipeline === name)));
+      const members = needed && neededKey !== key && latest === entry ? needed.members.filter((item): item is Live => item.type === "run" || item.type === "container") : [];
+      live.set(neededKey, members);
+      if (members.length > 0) moved.add(neededKey);
+      return members;
+    };
+    const out: PaneItem[] = [];
+    for (const member of found.members) {
+      if (member.type !== "step" || !member.via) {
+        out.push(member);
+        continue;
+      }
+      if (member.step.kind === "pipeline") {
+        if (member.entry !== entry) {
+          out.push(member);
+          continue;
+        }
+        liveOf(member.via.at(-1) ?? member.step.label);
+        out.push(member);
+        continue;
+      }
+      if (member.entry !== entry) continue;
+      const left = liveOf(member.step.pipeline ?? "");
+      const hits = left.filter((item) => (member.step.kind === "command" ? item.type === "run" && item.run.label === member.step.label : item.type === "container"));
+      for (const hit of hits) left.splice(left.indexOf(hit), 1);
+      out.push(...hits.map((hit) => ({ ...hit, group: key, depth: member.depth ?? 2 })));
     }
+    for (const [neededKey, left] of live) {
+      const name = neededKey.slice(`${workspace}#`.length);
+      const at = out.findIndex((item) => item.type === "step" && item.step.kind === "pipeline" && item.via?.at(-1) === name);
+      if (at < 0) continue;
+      const depth = ((out[at] as PaneItem & { depth?: number }).depth ?? 1) + 1;
+      let end = at + 1;
+      while (end < out.length && ((out[end] as PaneItem & { depth?: number }).depth ?? 1) >= depth) end += 1;
+      out.splice(end, 0, ...left.map((item) => ({ ...item, group: key, depth })));
+    }
+    for (const neededKey of moved) groups.delete(neededKey);
+    found.members = out;
   }
+}
+
+function trailOf(step: HistoryStep): string[] {
+  return step.via ?? (step.pipeline ? [step.pipeline] : []);
 }
 
 /**
@@ -132,22 +165,32 @@ export function pipeline(group: PaneGroup, members: PaneItem[], history: History
   all.forEach((step, index) => {
     if (!owns(entry, step)) {
       if (!own) return;
-      // A step of a pipeline this one needed: one line for that pipeline, where it ran — its output
-      // the last thing it printed.
-      const name = step.pipeline ?? "";
-      if (!name || needed.has(name)) return;
-      needed.add(name);
-      const its = all.filter((candidate) => candidate.pipeline === name);
-      const done = its.filter((candidate) => !candidate.state);
-      const printed = [...its].reverse().find((candidate) => candidate.log && candidate.state !== "waiting")?.log;
-      const state = its.some((candidate) => candidate.state === "running") ? "running" : done.length === 0 ? "waiting" : undefined;
-      ordered.push({
-        type: "step",
-        entry,
-        index,
-        group: group.key,
-        step: { kind: "pipeline", label: name, value: name, ok: done.every((candidate) => candidate.ok), ...(done.length > 0 && done.every((candidate) => candidate.skipped) ? { skipped: true } : {}), durationMs: done.reduce((sum, candidate) => sum + candidate.durationMs, 0), ...(printed ? { log: printed } : {}), ...(state ? { state } : {}) },
+      const path = trailOf(step);
+      if (path.length === 0) return;
+      const levels = Math.min(path.length, DEEPEST);
+      path.slice(0, levels).forEach((_name, at) => {
+        const trail = at === levels - 1 ? path : path.slice(0, at + 1);
+        const name = trail.at(-1) as string;
+        const id = trail.join("\u0000");
+        if (needed.has(id)) return;
+        needed.add(id);
+        const its = all.filter((candidate) => trail.every((part, level) => trailOf(candidate)[level] === part));
+        const done = its.filter((candidate) => !candidate.state);
+        const printed = [...its].reverse().find((candidate) => candidate.log && candidate.state !== "waiting")?.log;
+        const state = its.some((candidate) => candidate.state === "running") ? "running" : done.length === 0 ? "waiting" : undefined;
+        ordered.push({
+          type: "step",
+          entry,
+          index,
+          group: group.key,
+          depth: at + 1,
+          via: trail,
+          step: { kind: "pipeline", label: name, value: name, ok: done.every((candidate) => candidate.ok), ...(done.length > 0 && done.every((candidate) => candidate.skipped) ? { skipped: true } : {}), durationMs: done.reduce((sum, candidate) => sum + candidate.durationMs, 0), ...(printed ? { log: printed } : {}), ...(state ? { state } : {}) },
+        });
       });
+      if ((step.kind === "command" && !step.finishes) || step.kind === "compose") {
+        if (!step.state) ordered.push({ type: "step", step, entry, index, group: group.key, depth: levels + 1, via: path });
+      }
       return;
     }
     if (step.kind === "command" && !step.finishes && !step.state) {
@@ -196,14 +239,12 @@ export function filterPanes(items: PaneItem[], query: string, running?: string):
       keep.add(group);
       for (const hit of hits) {
         keep.add(hit);
-        if ((hit.type === "run" || hit.type === "container") && (hit.depth ?? 1) > 1) {
-          // Nested: the line it sits under is the nearest shallower one above it.
-          for (let at = members.indexOf(hit) - 1; at >= 0; at -= 1) {
-            const above = members[at] as PaneItem & { depth?: number };
-            if ((above.depth ?? 1) < (hit.depth ?? 1)) {
-              keep.add(above);
-              break;
-            }
+        let depth = (hit as PaneItem & { depth?: number }).depth ?? 1;
+        for (let at = members.indexOf(hit) - 1; at >= 0 && depth > 1; at -= 1) {
+          const above = members[at] as PaneItem & { depth?: number };
+          if ((above.depth ?? 1) < depth) {
+            keep.add(above);
+            depth = above.depth ?? 1;
           }
         }
       }
@@ -249,11 +290,33 @@ export function groupTally(items: PaneItem[], key: string): { up: number; bad: n
   return { up, bad, total: members.length };
 }
 
+export const DEEPEST = 4;
+
+function depthOf(item: PaneItem | undefined): number {
+  if (!item || item.type === "group" || item.type === "current") return 0;
+  return item.depth ?? 1;
+}
+
+export function treeGuides(items: PaneItem[], at: number, glyphs: Glyphs): string {
+  const depth = depthOf(items[at]);
+  if (depth === 0) return "";
+  const continues = (level: number) => {
+    for (let next = at + 1; next < items.length; next += 1) {
+      const found = depthOf(items[next]);
+      if (found <= level) return found === level;
+    }
+    return false;
+  };
+  let guides = "";
+  for (let level = 1; level < depth; level += 1) guides += continues(level) ? `${glyphs.trunk} ` : "  ";
+  return guides + (continues(depth) ? glyphs.branch : glyphs.last) + " ";
+}
+
 /** How a pane is found again after the list changes under it. */
 export function paneKey(item: PaneItem): string {
   if (item.type === "current") return "current";
   if (item.type === "group") return `group:${item.group.key}`;
-  if (item.type === "step") return `step:${item.group}:${item.index}`;
+  if (item.type === "step") return `step:${item.group}:${item.index}${item.via && item.step.kind === "pipeline" ? `:${item.via.join("/")}` : ""}`;
   return item.type === "run" ? item.run.id : `container:${item.container.name}`;
 }
 

@@ -142,7 +142,7 @@ export type PaneItem =
    * A step of the pipeline's last run that is not something running — a wait, a link, a build,
    * a pipeline it needed — so the list reads as the pipeline it is, in order.
    */
-  | { type: "step"; step: HistoryStep & { state?: StepProgress }; entry: HistoryEntry; index: number; group: string; depth?: number };
+  | { type: "step"; step: HistoryStep & { state?: StepProgress }; entry: HistoryEntry; index: number; group: string; depth?: number; via?: string[] };
 
 /**
  * A pipeline in the Running list, with what it started under it — the way Dockge shows a stack
