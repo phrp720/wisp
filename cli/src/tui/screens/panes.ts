@@ -94,7 +94,7 @@ function nestNeededPipelines(groups: Map<string, { group: PaneGroup; members: Pa
       const known = live.get(neededKey);
       if (known) return known;
       const needed = groups.get(neededKey);
-      const latest = history.find((candidate) => candidate.workspace === workspace && (baseLabel(candidate.pipeline) === name || candidate.steps.some((step) => step.pipeline === name)));
+      const latest = history.find((candidate) => candidate.workspace === workspace && (baseLabel(candidate.pipeline) === name || allSteps(candidate).some((step) => step.pipeline === name)));
       const members = needed && neededKey !== key && latest === entry ? needed.members.filter((item): item is Live => item.type === "run" || item.type === "container") : [];
       live.set(neededKey, members);
       if (members.length > 0) moved.add(neededKey);
@@ -312,6 +312,44 @@ export function treeGuides(items: PaneItem[], at: number, glyphs: Glyphs): strin
   return guides + (continues(depth) ? glyphs.branch : glyphs.last) + " ";
 }
 
+export function childrenOf(items: PaneItem[], at: number): number {
+  const depth = depthOf(items[at]);
+  if (items[at]?.type === "current") return 0;
+  let count = 0;
+  while (at + count + 1 < items.length && depthOf(items[at + count + 1]) > depth) count += 1;
+  return count;
+}
+
+export function parentOf(items: PaneItem[], at: number): number {
+  const depth = depthOf(items[at]);
+  for (let above = at - 1; above >= 0; above -= 1) if (depthOf(items[above]) < depth) return above;
+  return at;
+}
+
+export function foldable(item: PaneItem | undefined): boolean {
+  return item?.type === "group" || (item?.type === "step" && item.step.kind === "pipeline" && Boolean(item.via));
+}
+
+export function foldIconColumn(item: PaneItem): number {
+  return 4 + 2 * depthOf(item) + (item.type === "step" ? 2 : 0);
+}
+
+export function foldPanes(items: PaneItem[], folded: ReadonlySet<string>): { items: PaneItem[]; hidden: Map<string, number> } {
+  const shown: PaneItem[] = [];
+  const hidden = new Map<string, number>();
+  for (let at = 0; at < items.length; at += 1) {
+    const item = items[at] as PaneItem;
+    shown.push(item);
+    const key = paneKey(item);
+    const under = folded.has(key) ? childrenOf(items, at) : 0;
+    if (under > 0) {
+      hidden.set(key, under);
+      at += under;
+    }
+  }
+  return { items: shown, hidden };
+}
+
 /** How a pane is found again after the list changes under it. */
 export function paneKey(item: PaneItem): string {
   if (item.type === "current") return "current";
@@ -361,7 +399,7 @@ export function paneList(options: { items: PaneItem[]; active: RunState | undefi
 }
 
 /** What is under the mouse on the Running screen. */
-export type PaneSpot = { area: "row"; at: number } | { area: "tab"; tab: PaneTab } | { area: "list" } | { area: "panel" };
+export type PaneSpot = { area: "row"; at: number } | { area: "fold"; at: number } | { area: "tab"; tab: PaneTab } | { area: "list" } | { area: "panel" };
 
 /**
  * What is at a point of the Running screen, for a click or the wheel. `y` counts from the
@@ -381,6 +419,7 @@ export function paneSpotAt(options: {
   activity: number;
   dockerError?: string | undefined;
   glyphs: Glyphs;
+  hidden?: ReadonlyMap<string, number>;
 }): PaneSpot | undefined {
   const { x, y, items, index, height, columns, full, searching, glyphs } = options;
   if (y < 0 || y >= height || x < 0 || x >= columns) return undefined;
@@ -390,7 +429,13 @@ export function paneSpotAt(options: {
     const docker = options.dockerError ? Math.ceil(`Docker: ${options.dockerError}`.length / Math.max(1, listWidth - 4)) : 0;
     const top = 2 + (searching ? 1 : 0) + docker;
     const row = paneList(options).visible[y - top];
-    return row?.kind === "item" ? { area: "row", at: row.at } : { area: "list" };
+    if (row?.kind !== "item") return { area: "list" };
+    const item = items[row.at];
+    if (item && foldable(item) && (childrenOf(items, row.at) > 0 || options.hidden?.has(paneKey(item)))) {
+      const column = foldIconColumn(item);
+      if (x >= column && x <= column + 1) return { area: "fold", at: row.at };
+    }
+    return { area: "row", at: row.at };
   }
   // The tab bar is the panel's first line, inside its border and padding.
   const tabs = tabsOf(items[index]);

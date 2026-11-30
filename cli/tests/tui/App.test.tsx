@@ -1292,6 +1292,25 @@ describe("the mouse", () => {
     await eventually(() => expect(frame()).toContain("wisp logs <id> prints any of them"));
   });
 
+  it("folds and opens a group on Running with a click on its arrow", async () => {
+    const { app, mouse, frame } = await withMouse(services({ runs: async () => [web, worker] as never, tail: async () => "ready" }));
+    app.stdin.write("p");
+    await tick();
+    await tick();
+    await eventually(() => expect(frame()).toMatch(/▾ Not from a pipeline/));
+    mouse.emit({ kind: "click", ...(await spot(frame, "▾ Not from")) });
+    await tick();
+    await eventually(() => expect(frame()).toMatch(/▸ Not from a pipeline/));
+    expect(frame()).not.toContain("● worker");
+    mouse.emit({ kind: "click", ...(await spot(frame, "▸ Not from")) });
+    await tick();
+    await eventually(() => expect(frame()).toContain("● worker"));
+    mouse.emit({ kind: "click", ...(await spot(frame, "Not from a pipeline")) });
+    await tick();
+    await eventually(() => expect(frame()).toMatch(/❯ ▾ Not from a pipeline/));
+    expect(frame()).toContain("● worker");
+  });
+
   it("scrolls the logs with the wheel over them, and moves the selection over the list", async () => {
     const lines = Array.from({ length: 80 }, (_, line) => `line ${line + 1}`).join("\n");
     const { app, mouse, frame } = await withMouse(services({ runs: async () => [web, worker] as never, tail: async () => lines }));

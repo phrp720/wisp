@@ -123,6 +123,7 @@ export function HelpPanel({ glyphs, height, tab = "pipelines" }: { glyphs: Glyph
       "On Running",
       [
         ["↑↓  j k", "choose a pipeline or one of its commands"],
+        ["←→", "fold a pipeline and what it ran, open it again"],
         ["[  ]", "its tabs: logs · info · past runs"],
         ["f", "the log full screen: ↑↓ scroll, ←→ the next command"],
         ["u d  G", "scroll the log · back to the newest"],

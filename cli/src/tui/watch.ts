@@ -5,6 +5,7 @@ import type { HistoryEntry } from "../core/history.js";
 import type { RunStatus } from "../core/system/processes.js";
 import type { Services } from "./model.js";
 import type { Notice, PaneItem } from "./state.js";
+import { paneKey } from "./screens/panes.js";
 
 type Notify = (text: string, tone: Notice["tone"]) => void;
 
@@ -147,6 +148,8 @@ export interface LogSource {
 
 export function useSelectedLog(services: Services, { selectedItem, selectedRun, selectedContainer, selectedStepLog, selectedStepLive, filteringLog }: LogSource): string {
   const [log, setLog] = useState("");
+  const selection = selectedItem ? paneKey(selectedItem) : "";
+  useEffect(() => setLog(""), [selection]);
   useEffect(() => {
     if (selectedItem?.type !== "step") return;
     let alive = true;
