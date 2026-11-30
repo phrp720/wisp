@@ -21,7 +21,7 @@ import { SettingsScreen } from "./screens/settings.js";
 import { KeysContext, useKeyRoot, useKeys } from "./terminal/keys.js";
 import { type MouseListener, MouseContext, type MouseSource } from "./terminal/mouse.js";
 import { PanesPanel } from "./screens/running.js";
-import { filterPanes, groupPanes, logWindow, nextTab, nextWithLog, paneKey, paneSpotAt, shownTab } from "./screens/panes.js";
+import { childrenOf, filterPanes, foldPanes, groupPanes, logWindow, nextTab, nextWithLog, paneKey, paneSpotAt, parentOf, shownTab } from "./screens/panes.js";
 import { type Activity, clamp, type Focus, markFirst, needsTrust, type Notice, type PaneItem, type RunState, SELF_DRIVEN, useLatest, useTerminalSize, type View, visibleRuns, waitingForTrust } from "./state.js";
 import { spell } from "./terminal/spells.js";
 import { useContainers, useContainerStats, useRecent, useRuns, useSelectedLog } from "./watch.js";
@@ -57,6 +57,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
   const busy = useRef(false);
   const [active, setActive, activeRef] = useLatest<RunState | undefined>(undefined);
   const [detailScroll, setDetailScroll] = useState(0);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const detailLimit = useRef(0);
   const [runPinned, setRunPinned] = useState(false);
   useEffect(() => {
@@ -206,7 +207,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
   // Past runs, for the last result beside each pipeline and the recent runs under them.
   const { recent, webhooksFailing } = useRecent(services, active?.done, view.kind === "settings");
 
-  const paneItems: PaneItem[] =
+  const unfoldedPanes: PaneItem[] =
     view.kind === "processes"
       ? filterPanes(
           // Running shows what runs. The run in progress sits at the top while it goes; once
@@ -216,6 +217,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           active?.pipeline,
         )
       : [];
+  const { items: paneItems, hidden: hiddenPanes } = view.kind === "processes" && !view.query ? foldPanes(unfoldedPanes, folded) : { items: unfoldedPanes, hidden: new Map<string, number>() };
   const processIndex =
     view.kind === "processes"
       ? (() => {
@@ -599,6 +601,15 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
         if (key.downArrow || input === "j") return setView({ ...view, scroll: Math.max(0, view.scroll - 1) });
         if (key.leftArrow || key.rightArrow) return setView({ ...rest, index: nextWithLog(list, at, key.rightArrow ? 1 : -1), scroll: 0 });
       }
+      if (key.leftArrow && item) {
+        const itemKey = paneKey(item);
+        if (!folded.has(itemKey) && childrenOf(list, at) > 0) return setFolded((prior) => new Set([...prior, itemKey]));
+        return setView({ ...rest, index: parentOf(list, at), scroll: 0 });
+      }
+      if (key.rightArrow && item && folded.has(paneKey(item))) {
+        const itemKey = paneKey(item);
+        return setFolded((prior) => new Set([...prior].filter((known) => known !== itemKey)));
+      }
       if (key.upArrow || input === "k") return setView({ ...rest, index: Math.max(0, at - 1), scroll: 0 });
       if (key.downArrow || input === "j") return setView({ ...rest, index: Math.min(list.length - 1, at + 1), scroll: 0 });
       if (key.pageUp || input === "u") return setView({ ...view, scroll: Math.min(most, view.scroll + page) });
@@ -769,7 +780,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
     if (y >= bodyHeight) return false;
 
     if (view.kind === "processes") {
-      const spot = paneSpotAt({ x: event.x, y, items: paneItems, active, index: processIndex, height: bodyHeight, columns, full: view.full, searching: Boolean(view.typing || view.query), activity: events.length, dockerError, glyphs });
+      const spot = paneSpotAt({ x: event.x, y, items: paneItems, active, index: processIndex, height: bodyHeight, columns, full: view.full, searching: Boolean(view.typing || view.query), activity: events.length, dockerError, glyphs, hidden: hiddenPanes });
       if (!spot) return false;
       if (event.kind === "wheel") {
         // Over the list, the wheel moves the selection (as an arrow key); over the logs, it scrolls them.
@@ -778,6 +789,13 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           const most = logWindow({ item: paneItems[processIndex], tab: view.tab, log: shownLog, logQuery: view.logQuery ?? "", logTyping: false, height: bodyHeight }).most;
           setView({ ...view, scroll: Math.max(0, Math.min(most, view.scroll - event.by * 3)) });
         }
+        return true;
+      }
+      if (spot.area === "fold") {
+        const itemKey = paneKey(paneItems[spot.at] as PaneItem);
+        setFolded((prior) => (prior.has(itemKey) ? new Set([...prior].filter((known) => known !== itemKey)) : new Set([...prior, itemKey])));
+        const { focus: _focus, ...rest } = view;
+        setView({ ...rest, index: spot.at, scroll: 0, typing: false, logTyping: false });
         return true;
       }
       if (spot.area === "row") {
@@ -1114,7 +1132,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           }}
         />
       ) : view.kind === "processes" ? (
-        <PanesPanel items={paneItems} activity={events} history={recent} query={view.query ?? ""} typing={Boolean(view.typing)} runs={runs} containers={containers} active={active} tick={tick} stats={stats} dockerError={dockerError} all={view.all} index={processIndex} log={shownLog} scroll={view.scroll} full={view.full} tab={view.tab} reads={reads} logQuery={view.logQuery} logTyping={view.logTyping} glyphs={glyphs} height={bodyHeight} columns={columns} />
+        <PanesPanel items={paneItems} unfolded={unfoldedPanes} hidden={hiddenPanes} activity={events} history={recent} query={view.query ?? ""} typing={Boolean(view.typing)} runs={runs} containers={containers} active={active} tick={tick} stats={stats} dockerError={dockerError} all={view.all} index={processIndex} log={shownLog} scroll={view.scroll} full={view.full} tab={view.tab} reads={reads} logQuery={view.logQuery} logTyping={view.logTyping} glyphs={glyphs} height={bodyHeight} columns={columns} />
       ) : view.kind === "help" ? (
         <HelpPanel glyphs={glyphs} height={bodyHeight} tab={view.back?.kind === "processes" ? "running" : "pipelines"} />
       ) : view.kind === "search" ? (

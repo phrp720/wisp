@@ -1,6 +1,7 @@
 import { render } from "ink-testing-library";
 import { describe, expect, it, vi } from "vitest";
 
+import type { Container } from "../../../src/core/system/docker.js";
 import type { HistoryEntry } from "../../../src/core/history.js";
 import type { RunStatus } from "../../../src/core/system/processes.js";
 import type { SwitchResult, WorkspaceRead } from "../../../src/core/types.js";
@@ -682,7 +683,7 @@ describe("the Running list", () => {
     };
     const app = await open(services({ runs: async () => [db], history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
     app.stdin.write("2");
-    await eventually(() => expect(app.lastFrame()).toMatch(/└ ✓ ⚡ Database[^\n]*\n[^\n]*  └ ● db/));
+    await eventually(() => expect(app.lastFrame()).toMatch(/└ ✓ ▾ ⚡ Database[^\n]*\n[^\n]*  └ ● db/));
   });
 });
 
@@ -690,7 +691,7 @@ function treeOf(frame: string): string[] {
   const lines = frame.split("\n");
   const end = (lines.find((line) => line.startsWith("╭")) ?? "").indexOf("╮");
   return lines.map((line) => {
-    const left = line.slice(1, end).slice(3).trimEnd();
+    const left = line.slice(1, end).slice(3).replace(/\s*│$/, "").trimEnd();
     return left.replace(/^(.*?\S)\s{2,}\S.*$/, "$1");
   });
 }
@@ -727,7 +728,7 @@ describe("pipelines inside pipelines", () => {
     app.stdin.write("2");
     await eventually(() => expect(app.lastFrame()).toContain("● web"));
     const tree = treeOf(app.lastFrame() ?? "").filter((line) => /⚡ Up|[├└]/.test(line));
-    expect(tree).toEqual(["⚡ Up #3", "├ ✓ ⚡ Backend", "│ ├ ✓ ⚡ Database", "│ │ └ ● db", "│ └ ● api", "└ ● web"]);
+    expect(tree).toEqual(["▾ ⚡ Up #3", "├ ✓ ▾ ⚡ Backend", "│ ├ ✓ ▾ ⚡ Database", "│ │ └ ● db", "│ └ ● api", "└ ● web"]);
   });
 });
 
@@ -754,6 +755,60 @@ describe("a very deep chain of pipelines", () => {
     await eventually(() => expect(app.lastFrame()).toContain("● deep"));
     const frame = app.lastFrame() ?? "";
     const tree = treeOf(frame).filter((line) => /[├└]/.test(line));
-    expect(tree).toEqual(["└ ✓ ⚡ L1", "  └ ✓ ⚡ L2", "    └ ✓ ⚡ L3", "      └ ✓ ⚡ L4 › … › L8", "        └ ● deep"]);
+    expect(tree).toEqual(["└ ✓ ▾ ⚡ L1", "  └ ✓ ▾ ⚡ L2", "    └ ✓ ▾ ⚡ L3", "      └ ✓ ▾ ⚡ L4 › … › L8", "        └ ● deep"]);
+  });
+});
+
+describe("folding pipelines in the Running list", () => {
+  it("folds the selected pipeline with ←, says how much it hides, and opens it with →", async () => {
+    const shop = read("/dev/shop/.wisp.json", {
+      name: "Shop",
+      pipelines: [
+        { label: "Database", steps: [{ run: "postgres", label: "db" }] },
+        { label: "Up", steps: [{ pipeline: "Database" }, { run: "vite", label: "web" }] },
+      ],
+    });
+    const started = new Date().toISOString();
+    const run = (id: string, label: string, pipeline: string) => ({ id, kind: "background", label, command: label, workspace: shop.workspace.file, workspaceName: "Shop", asset: `command:${label}`, pipeline, pid: 1, startedAt: started, log: `/tmp/${label}.log`, alive: true }) as RunStatus;
+    const up: HistoryEntry = {
+      id: "up1",
+      workspace: shop.workspace.file,
+      workspaceName: "Shop",
+      pipeline: "Up",
+      number: 1,
+      startedAt: started,
+      finishedAt: started,
+      ok: true,
+      steps: [
+        { kind: "command", label: "db", value: "postgres", ok: true, durationMs: 1200, pipeline: "Database" },
+        { kind: "command", label: "web", value: "vite", ok: true, durationMs: 500 },
+      ],
+    };
+    const app = await open(services({ runs: async () => [run("dbdbdbdbdbdb", "db", "Database"), run("webwebwebweb", "web", "Up")], history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
+    app.stdin.write("2");
+    await eventually(() => expect(app.lastFrame()).toMatch(/❯ [ │├└]*● db/));
+    app.stdin.write("\u001B[D");
+    await eventually(() => expect(app.lastFrame()).toMatch(/❯ [ │├└]*✓ ▾ ⚡ Database/));
+    app.stdin.write("\u001B[D");
+    await eventually(() => expect(app.lastFrame()).toContain("✓ ▸ ⚡ Database +1"));
+    expect(app.lastFrame()).not.toContain("● db");
+    expect(app.lastFrame()).toContain("● web");
+    app.stdin.write("\u001B[C");
+    await eventually(() => expect(app.lastFrame()).toContain("● db"));
+    expect(app.lastFrame()).not.toContain("+1");
+  });
+});
+
+describe("the output beside the Running list", () => {
+  it("empties when what it showed is gone", async () => {
+    const container = { file: "/dev/shop/compose.yaml", project: "shop", service: "postgres", name: "shop-postgres-1", image: "postgres:17", state: "running", health: "healthy", status: "Up", ports: [], exitCode: 0 } as Container;
+    const shop = read("/dev/shop/.wisp.json", { name: "Shop", pipelines: [{ label: "Services", steps: [{ compose: "compose.yaml" }] }] });
+    let up = true;
+    const app = await open(services({ containers: async () => ({ containers: up ? [container] : [] }), containerLogs: async () => "database system is ready" }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
+    app.stdin.write("2");
+    await eventually(() => expect(app.lastFrame()).toContain("database system is ready"));
+    up = false;
+    await eventually(() => expect(app.lastFrame()).toContain("Nothing is running"));
+    await eventually(() => expect(app.lastFrame()).not.toContain("database system is ready"));
   });
 });
