@@ -1276,12 +1276,12 @@ describe("the mouse", () => {
     app.stdin.write("p");
     await tick();
     await tick();
-    await eventually(() => expect(frame()).toMatch(/❯ +● web dev/));
+    await eventually(() => expect(frame()).toMatch(/❯ [ │├└]*● web dev/));
     await tick();
     mouse.emit({ kind: "click", ...(await spot(frame, "worker")) });
     await tick();
     await tick();
-    await eventually(() => expect(frame()).toMatch(/❯ +● worker/));
+    await eventually(() => expect(frame()).toMatch(/❯ [ │├└]*● worker/));
     await tick();
     mouse.emit({ kind: "click", ...(await spot(frame, "Info │")) });
     await tick();

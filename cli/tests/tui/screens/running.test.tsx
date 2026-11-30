@@ -682,10 +682,78 @@ describe("the Running list", () => {
     };
     const app = await open(services({ runs: async () => [db], history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
     app.stdin.write("2");
-    await eventually(() => expect(app.lastFrame()).toMatch(/⚡ Database[^\n]*\n[^\n]*● db/));
-    const lines = (app.lastFrame() ?? "").split("\n");
-    const at = lines.findIndex((line) => line.includes("⚡ Database"));
-    const column = (line: string, text: string) => [...line.slice(0, line.indexOf(text))].reduce((sum, char) => sum + (/\p{Extended_Pictographic}/u.test(char) ? 2 : 1), 0);
-    expect(column(lines[at + 1]!, "●")).toBe(column(lines[at]!, "Database"));
+    await eventually(() => expect(app.lastFrame()).toMatch(/└ ✓ ⚡ Database[^\n]*\n[^\n]*  └ ● db/));
+  });
+});
+
+function treeOf(frame: string): string[] {
+  const lines = frame.split("\n");
+  const end = (lines.find((line) => line.startsWith("╭")) ?? "").indexOf("╮");
+  return lines.map((line) => {
+    const left = line.slice(1, end).slice(3).trimEnd();
+    return left.replace(/^(.*?\S)\s{2,}\S.*$/, "$1");
+  });
+}
+
+describe("pipelines inside pipelines", () => {
+  it("nests each pipeline under the one that needed it, and what it runs under it", async () => {
+    const shop = read("/dev/shop/.wisp.json", {
+      name: "Shop",
+      pipelines: [
+        { label: "Database", steps: [{ run: "postgres", label: "db" }] },
+        { label: "Backend", steps: [{ pipeline: "Database" }, { run: "api serve", label: "api" }] },
+        { label: "Up", steps: [{ pipeline: "Backend" }, { run: "vite", label: "web" }] },
+      ],
+    });
+    const started = new Date().toISOString();
+    const run = (id: string, label: string, pipeline: string) => ({ id, kind: "background", label, command: label, workspace: shop.workspace.file, workspaceName: "Shop", asset: `command:${label}`, pipeline, pid: 1, startedAt: started, log: `/tmp/${label}.log`, alive: true }) as RunStatus;
+    const up: HistoryEntry = {
+      id: "up1",
+      workspace: shop.workspace.file,
+      workspaceName: "Shop",
+      pipeline: "Up",
+      number: 3,
+      startedAt: started,
+      finishedAt: started,
+      ok: true,
+      steps: [
+        { kind: "command", label: "db", value: "postgres", ok: true, durationMs: 1200, pipeline: "Database", via: ["Backend", "Database"] },
+        { kind: "command", label: "api", value: "api serve", ok: true, durationMs: 800, pipeline: "Backend" },
+        { kind: "command", label: "web", value: "vite", ok: true, durationMs: 500 },
+      ],
+    };
+    const runs = [run("dbdbdbdbdbdb", "db", "Database"), run("apiapiapiapi", "api", "Backend"), run("webwebwebweb", "web", "Up")];
+    const app = await open(services({ runs: async () => runs, history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
+    app.stdin.write("2");
+    await eventually(() => expect(app.lastFrame()).toContain("● web"));
+    const tree = treeOf(app.lastFrame() ?? "").filter((line) => /⚡ Up|[├└]/.test(line));
+    expect(tree).toEqual(["⚡ Up #3", "├ ✓ ⚡ Backend", "│ ├ ✓ ⚡ Database", "│ │ └ ● db", "│ └ ● api", "└ ● web"]);
+  });
+});
+
+describe("a very deep chain of pipelines", () => {
+  it("stops indenting past four levels and names the rest of the chain on one line", async () => {
+    const names = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"];
+    const pipelines = names.map((name, at) => ({ label: name, steps: at === names.length - 1 ? [{ run: "deep", label: "deep" }] : [{ pipeline: names[at + 1]! }] }));
+    const shop = read("/dev/shop/.wisp.json", { name: "Shop", pipelines: [{ label: "Up", steps: [{ pipeline: "L1" }] }, ...pipelines] });
+    const started = new Date().toISOString();
+    const deep = { id: "deepdeepdeep", kind: "background", label: "deep", command: "deep", workspace: shop.workspace.file, workspaceName: "Shop", asset: "command:deep", pipeline: "L8", pid: 1, startedAt: started, log: "/tmp/deep.log", alive: true } as RunStatus;
+    const up: HistoryEntry = {
+      id: "up1",
+      workspace: shop.workspace.file,
+      workspaceName: "Shop",
+      pipeline: "Up",
+      number: 1,
+      startedAt: started,
+      finishedAt: started,
+      ok: true,
+      steps: [{ kind: "command", label: "deep", value: "deep", ok: true, durationMs: 100, pipeline: "L8", via: names }],
+    };
+    const app = await open(services({ runs: async () => [deep], history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
+    app.stdin.write("2");
+    await eventually(() => expect(app.lastFrame()).toContain("● deep"));
+    const frame = app.lastFrame() ?? "";
+    const tree = treeOf(frame).filter((line) => /[├└]/.test(line));
+    expect(tree).toEqual(["└ ✓ ⚡ L1", "  └ ✓ ⚡ L2", "    └ ✓ ⚡ L3", "      └ ✓ ⚡ L4 › … › L8", "        └ ● deep"]);
   });
 });

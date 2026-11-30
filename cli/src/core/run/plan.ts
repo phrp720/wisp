@@ -14,6 +14,7 @@ export interface PlannedStep {
   /** The pipeline it comes from carries on after one of its steps fails. */
   keepGoing: boolean;
   pipeline: string;
+  via?: string[];
 }
 
 /**
@@ -65,7 +66,7 @@ export async function planPipeline(workspace: Workspace, pipeline: Pipeline): Pr
   const finished = new Map<string, string[]>();
   const firstOf = new Map<string, string>();
 
-  const expand = async (owner: Workspace, current: Pipeline, stack: string[], startAfter: string[]): Promise<string[]> => {
+  const expand = async (owner: Workspace, current: Pipeline, stack: string[], startAfter: string[], trail: string[]): Promise<string[]> => {
     const key = `${owner.file}#${current.id}`;
     if (stack.includes(key)) {
       const names = [...stack.slice(stack.indexOf(key)), key].map((entry) => entry.split("#pipeline:")[1] ?? entry);
@@ -94,7 +95,8 @@ export async function planPipeline(workspace: Workspace, pipeline: Pipeline): Pr
       const stepKey = `${key}#${at}`;
 
       if (step.kind === "pipeline") {
-        const keys = await expand(owner, resolvePipeline(owner, step.pipeline), [...stack, key], waitsFor);
+        const needed = resolvePipeline(owner, step.pipeline);
+        const keys = await expand(owner, needed, [...stack, key], waitsFor, [...trail, needed.label]);
         doneBy.set(at, keys.length > 0 ? keys : waitsFor);
         all.push(...keys);
         continue;
@@ -128,6 +130,7 @@ export async function planPipeline(workspace: Workspace, pipeline: Pipeline): Pr
         workspace: owner,
         keepGoing: current.keepGoing ?? false,
         pipeline: current.label,
+        ...(trail.length > 0 ? { via: trail } : {}),
       });
       doneBy.set(at, [stepKey]);
       all.push(stepKey);
@@ -137,7 +140,7 @@ export async function planPipeline(workspace: Workspace, pipeline: Pipeline): Pr
     return all;
   };
 
-  await expand(workspace, pipeline, [], []);
+  await expand(workspace, pipeline, [], [], []);
   return plan;
 }
 

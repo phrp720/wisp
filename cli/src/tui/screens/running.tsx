@@ -11,7 +11,7 @@ import { fitGraph, graphBudget, liveGraph, StepGraph } from "../components/graph
 import { describeStep } from "../model.js";
 import { type Activity, clock, type PaneGroup, type PaneItem, type PaneTab, type RunState, since } from "../state.js";
 import { TONE } from "../terminal/tones.js";
-import { type Detail, TAB_TITLE, clip, containerDetails, endedAs, groupMembers, groupTally, logWindow, paneList, paneListWidth, pastRuns, restartsOf, runDetails, shortStep, shownTab, startedBy, tabSeparator, tabsOf, waitingWords, when } from "./panes.js";
+import { type Detail, DEEPEST, TAB_TITLE, treeGuides, clip, containerDetails, endedAs, groupMembers, groupTally, logWindow, paneList, paneListWidth, pastRuns, restartsOf, runDetails, shortStep, shownTab, startedBy, tabSeparator, tabsOf, waitingWords, when } from "./panes.js";
 
 /**
  * What Wisp is running, each in a pane of its own: the list on the left, each with its
@@ -22,6 +22,10 @@ import { type Detail, TAB_TITLE, clip, containerDetails, endedAs, groupMembers, 
  * together, in a list on the left with how each is doing, and the selected one's live
  * output filling the rest — colours and all.
  */
+function hiddenChain(names: string[], arrow: string): string {
+  return (names.length > 2 ? [names[0], "…", names.at(-1)] : names).join(` ${arrow} `);
+}
+
 export function PanesPanel(props: {
   items: PaneItem[];
   activity: Activity[];
@@ -71,14 +75,13 @@ export function PanesPanel(props: {
   const list = paneList({ items, active, index, height, searching: Boolean(typing || query), activity: activity.length });
   const width = listWidth - 4;
   /** One line: the left part truncates; the right part is always shown. */
-  const pipelineMark = [...glyphs.pipeline].reduce((sum, char) => sum + (/\p{Extended_Pictographic}/u.test(char) ? 2 : 1), 0);
-  const indent = (depth: number) => (depth > 1 ? 5 + Math.max(pipelineMark, 2) : depth * 2 + 1);
-  const line = (selected: boolean, depth: number, mark: ReactNode, label: ReactNode, right: string, rightColor?: string | undefined) => (
+  const line = (selected: boolean, at: number, mark: ReactNode, label: ReactNode, right: string, rightColor?: string | undefined) => (
     <Box width={width}>
       <Box flexGrow={1} minWidth={0}>
         <Text wrap="truncate-end">
           <Text color={TONE.accent}>{selected ? glyphs.pointer : " "}</Text>
-          {" ".repeat(indent(depth))}
+          {" "}
+          <Text dimColor>{treeGuides(items, at, glyphs)}</Text>
           {mark}
           {mark ? " " : ""}
           <Text bold={selected} color={selected ? TONE.accent : undefined}>{label}</Text>
@@ -105,7 +108,7 @@ export function PanesPanel(props: {
       const number = entry.group.number;
       return line(
         selected,
-        0,
+        at,
         null,
         <Text>
           {entry.group.pipeline ? `${glyphs.pipeline}${entry.group.title}` : entry.group.title}
@@ -126,15 +129,15 @@ export function PanesPanel(props: {
       ) : (
         <Text color={TONE.up}>{glyphs.ok}</Text>
       );
-      return line(selected, 0, mark, `${glyphs.pipeline}${active.pipeline}`, active.stopped ? "stopped" : now ? describeStep(now.target, true) : active.done ? (failed ? "failed" : "done") : waitingWords(glyphs, Math.floor(width * 0.45)), failed || active.stopped ? TONE.failed : undefined);
+      return line(selected, at, mark, `${glyphs.pipeline}${active.pipeline}`, active.stopped ? "stopped" : now ? describeStep(now.target, true) : active.done ? (failed ? "failed" : "done") : waitingWords(glyphs, Math.floor(width * 0.45)), failed || active.stopped ? TONE.failed : undefined);
     }
     if (entry.type === "step") {
       const step = entry.step;
-      const label = step.kind === "pipeline" ? `${glyphs.pipeline}${step.label}` : shortStep(step);
-      if (step.state === "running") return line(selected, entry.depth ?? 1, <Text color={TONE.accent}>{glyphs.running[tick % glyphs.running.length]}</Text>, label, "running");
-      if (step.state === "waiting") return line(selected, entry.depth ?? 1, <Text dimColor>{glyphs.pending}</Text>, label, "waiting", "gray");
+      const label = step.kind === "pipeline" ? `${glyphs.pipeline}${entry.via && entry.via.length > DEEPEST ? hiddenChain(entry.via.slice(DEEPEST - 1), glyphs.arrow) : step.label}` : shortStep(step);
+      if (step.state === "running") return line(selected, at, <Text color={TONE.accent}>{glyphs.running[tick % glyphs.running.length]}</Text>, label, "running");
+      if (step.state === "waiting") return line(selected, at, <Text dimColor>{glyphs.pending}</Text>, label, "waiting", "gray");
       const mark = step.skipped ? <Text dimColor>{glyphs.skip}</Text> : step.ok ? <Text color={TONE.up}>{glyphs.ok}</Text> : <Text color={TONE.failed}>{glyphs.fail}</Text>;
-      return line(selected, entry.depth ?? 1, mark, label, step.skipped ? "" : !step.ok ? "failed" : step.durationMs >= 1000 ? `${(step.durationMs / 1000).toFixed(1)}s` : "", !step.ok && !step.skipped ? TONE.failed : undefined);
+      return line(selected, at, mark, label, step.skipped ? "" : !step.ok ? "failed" : step.durationMs >= 1000 ? `${(step.durationMs / 1000).toFixed(1)}s` : "", !step.ok && !step.skipped ? TONE.failed : undefined);
     }
     if (entry.type === "run") {
       const run = entry.run;
@@ -147,12 +150,12 @@ export function PanesPanel(props: {
           ? "gave up"
           : endedAs(run);
       const failedRun = restarts.gaveUp || (!run.alive && run.exitCode !== undefined && run.exitCode !== 0);
-      return line(selected, entry.depth ?? 1, <Text color={run.waiting ? TONE.busy : run.alive ? TONE.up : failedRun ? TONE.failed : TONE.stopped}>{glyphs.dot}</Text>, run.label, right, run.waiting ? TONE.busy : failedRun ? TONE.failed : undefined);
+      return line(selected, at, <Text color={run.waiting ? TONE.busy : run.alive ? TONE.up : failedRun ? TONE.failed : TONE.stopped}>{glyphs.dot}</Text>, run.label, right, run.waiting ? TONE.busy : failedRun ? TONE.failed : undefined);
     }
     const container = entry.container;
     const mood = containerMood(container);
     const color = mood.tone === "good" ? TONE.up : mood.tone === "busy" ? TONE.busy : mood.tone === "bad" ? TONE.failed : TONE.stopped;
-    return line(selected, entry.depth ?? 1, <Text color={color}>{glyphs.dot}</Text>, container.service, mood.word, mood.tone === "bad" ? TONE.failed : undefined);
+    return line(selected, at, <Text color={color}>{glyphs.dot}</Text>, container.service, mood.word, mood.tone === "bad" ? TONE.failed : undefined);
   };
 
   const header =
