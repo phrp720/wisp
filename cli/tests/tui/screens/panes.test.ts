@@ -5,7 +5,7 @@ import type { HistoryEntry } from "../../../src/core/history.js";
 import type { RunStatus } from "../../../src/core/system/processes.js";
 import { interpret } from "../../../src/core/project/index.js";
 import { RESTART_MARK } from "../../../src/core/system/shell.js";
-import { containerDetails, filterPanes, groupPanes, waitingWords, maskEnv, nextTab, pastRuns, runDetails, shownTab, tabsOf, when } from "../../../src/tui/screens/panes.js";
+import { childrenOf, containerDetails, filterPanes, foldPanes, groupPanes, paneKey, parentOf, waitingWords, maskEnv, nextTab, pastRuns, runDetails, shownTab, tabsOf, when } from "../../../src/tui/screens/panes.js";
 import type { PaneItem } from "../../../src/tui/state.js";
 
 const file = "/dev/shop/.wisp.json";
@@ -226,5 +226,48 @@ describe("the words beside a run that is starting", () => {
 
   it("give way to the plain status where none would fit whole", () => {
     expect(waitingWords(unicode, 10, 0)).toBe("starting…");
+  });
+});
+
+describe("a pipeline another one needs, while that one is still running", () => {
+  it("sits under the running pipeline from the start, not in a group of its own", () => {
+    const earlier = entry("Work on shop", [{ kind: "compose", label: "postgres", value: "compose.yaml", ok: true, durationMs: 9000, pipeline: "Services" }], "2026-11-18T09:00:00Z");
+    const going: HistoryEntry = {
+      ...entry("Work on shop", [], "2026-11-18T10:00:00Z"),
+      running: true,
+      pending: [
+        { kind: "compose", label: "postgres", value: "compose.yaml", ok: false, durationMs: 0, pipeline: "Services", running: true },
+        { kind: "command", label: "web", value: "pnpm dev", ok: false, durationMs: 0 },
+      ],
+    };
+    const items = groupPanes([], [], [postgres], [shop], [going, earlier]);
+    expect(items.filter((item) => item.type === "group").map((item) => item.type === "group" && item.group.title)).toEqual(["Work on shop"]);
+    expect(items.some((item) => item.type === "container" && item.depth === 2)).toBe(true);
+  });
+});
+
+describe("folding the Running list", () => {
+  const items = groupPanes([], [web], [postgres], [shop], [workRun]);
+  const services = items.findIndex((item) => item.type === "step" && item.step.kind === "pipeline");
+
+  it("hides what is under a folded pipeline, and counts it", () => {
+    expect(childrenOf(items, services)).toBe(1);
+    const folded = foldPanes(items, new Set([paneKey(items[services]!)]));
+    expect(folded.items.some((item) => item.type === "container")).toBe(false);
+    expect(folded.items.some((item) => item.type === "run")).toBe(true);
+    expect(folded.hidden.get(paneKey(items[services]!))).toBe(1);
+  });
+
+  it("hides a whole pipeline under its folded name", () => {
+    const group = items.findIndex((item) => item.type === "group");
+    const folded = foldPanes(items, new Set([paneKey(items[group]!)]));
+    expect(folded.items).toEqual([items[group]]);
+    expect(folded.hidden.get(paneKey(items[group]!))).toBe(items.length - 1);
+  });
+
+  it("goes up to the line a row sits under", () => {
+    const container = items.findIndex((item) => item.type === "container");
+    expect(parentOf(items, container)).toBe(services);
+    expect(items[parentOf(items, services)]?.type).toBe("group");
   });
 });

@@ -108,7 +108,7 @@ export function Footer({ view, message, notice, hint, columns = 0 }: { view: Vie
     setup: "",
     search: "type to search · ↑↓ choose · ⏎ run · esc back",
     trust: "",
-    processes: "↑↓ choose · [ ] tabs · f full log · x stop · r restart · ? keys · esc",
+    processes: "↑↓ choose · ←→ fold · [ ] tabs · f full log · x stop · r restart · ? keys · esc",
     history: "",
     help: "any key to go back",
   };

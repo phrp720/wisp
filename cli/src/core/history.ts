@@ -28,6 +28,7 @@ export interface HistoryStep {
   log?: string;
   /** The pipeline it belongs to, when a dependency brought it in — drawn as one group. */
   pipeline?: string;
+  via?: string[];
 }
 
 /** Where a run's notification went, the address without its secret, and whether it arrived. */

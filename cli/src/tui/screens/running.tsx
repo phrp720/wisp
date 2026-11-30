@@ -11,7 +11,7 @@ import { fitGraph, graphBudget, liveGraph, StepGraph } from "../components/graph
 import { describeStep } from "../model.js";
 import { type Activity, clock, type PaneGroup, type PaneItem, type PaneTab, type RunState, since } from "../state.js";
 import { TONE } from "../terminal/tones.js";
-import { type Detail, TAB_TITLE, clip, containerDetails, endedAs, groupMembers, groupTally, logWindow, paneList, paneListWidth, pastRuns, restartsOf, runDetails, shortStep, shownTab, startedBy, tabSeparator, tabsOf, waitingWords, when } from "./panes.js";
+import { type Detail, DEEPEST, TAB_TITLE, childrenOf, foldable, paneKey, treeGuides, clip, containerDetails, endedAs, groupMembers, groupTally, logWindow, paneList, paneListWidth, pastRuns, restartsOf, runDetails, shortStep, shownTab, startedBy, tabSeparator, tabsOf, waitingWords, when } from "./panes.js";
 
 /**
  * What Wisp is running, each in a pane of its own: the list on the left, each with its
@@ -22,8 +22,14 @@ import { type Detail, TAB_TITLE, clip, containerDetails, endedAs, groupMembers, 
  * together, in a list on the left with how each is doing, and the selected one's live
  * output filling the rest — colours and all.
  */
+function hiddenChain(names: string[], arrow: string): string {
+  return (names.length > 2 ? [names[0], "…", names.at(-1)] : names).join(` ${arrow} `);
+}
+
 export function PanesPanel(props: {
   items: PaneItem[];
+  unfolded?: PaneItem[] | undefined;
+  hidden?: Map<string, number> | undefined;
   activity: Activity[];
   history: HistoryEntry[];
   query: string;
@@ -50,7 +56,7 @@ export function PanesPanel(props: {
   height: number;
   columns: number;
 }) {
-  const { items, activity, history, query, typing, runs, active, tick, stats, dockerError, all, index, log, scroll, full, reads = [], logQuery = "", logTyping = false, glyphs, height, columns } = props;
+  const { items, unfolded = items, hidden, activity, history, query, typing, runs, active, tick, stats, dockerError, all, index, log, scroll, full, reads = [], logQuery = "", logTyping = false, glyphs, height, columns } = props;
   const listWidth = paneListWidth(columns);
   const item = items[index];
   const tabs = tabsOf(item);
@@ -71,26 +77,30 @@ export function PanesPanel(props: {
   const list = paneList({ items, active, index, height, searching: Boolean(typing || query), activity: activity.length });
   const width = listWidth - 4;
   /** One line: the left part truncates; the right part is always shown. */
-  const pipelineMark = [...glyphs.pipeline].reduce((sum, char) => sum + (/\p{Extended_Pictographic}/u.test(char) ? 2 : 1), 0);
-  const indent = (depth: number) => (depth > 1 ? 5 + Math.max(pipelineMark, 2) : depth * 2 + 1);
-  const line = (selected: boolean, depth: number, mark: ReactNode, label: ReactNode, right: string, rightColor?: string | undefined) => (
+  const line = (selected: boolean, at: number, mark: ReactNode, label: ReactNode, right: string, rightColor?: string | undefined) => (
     <Box width={width}>
       <Box flexGrow={1} minWidth={0}>
         <Text wrap="truncate-end">
           <Text color={TONE.accent}>{selected ? glyphs.pointer : " "}</Text>
-          {" ".repeat(indent(depth))}
+          {" "}
+          <Text dimColor>{treeGuides(items, at, glyphs)}</Text>
           {mark}
           {mark ? " " : ""}
+          {foldable(items[at]) ? <Text dimColor>{`${hidden?.has(paneKey(items[at] as PaneItem)) ? glyphs.collapsed : childrenOf(items, at) > 0 ? glyphs.expanded : " "} `}</Text> : null}
           <Text bold={selected} color={selected ? TONE.accent : undefined}>{label}</Text>
         </Text>
       </Box>
       {right ? <Text color={rightColor} dimColor={!rightColor} wrap="truncate-end">{` ${clip(right, Math.floor(width * 0.45))}`}</Text> : null}
     </Box>
   );
+  const folds = (entry: PaneItem): ReactNode => {
+    const count = hidden?.get(paneKey(entry));
+    return count ? <Text dimColor bold={false}>{` +${count}`}</Text> : null;
+  };
   const nodeOf = (entry: PaneItem, at: number): ReactNode => {
     const selected = at === index;
     if (entry.type === "group") {
-      const tally = groupTally(items, entry.group.key);
+      const tally = groupTally(unfolded, entry.group.key);
       const state =
         tally.bad > 0
           ? { text: `${glyphs.dot} ${tally.bad} in trouble`, color: TONE.failed }
@@ -105,11 +115,12 @@ export function PanesPanel(props: {
       const number = entry.group.number;
       return line(
         selected,
-        0,
+        at,
         null,
         <Text>
           {entry.group.pipeline ? `${glyphs.pipeline}${entry.group.title}` : entry.group.title}
           {number ? <Text dimColor bold={false}>{` #${number}`}</Text> : null}
+          {folds(entry)}
         </Text>,
         state.text,
         state.color,
@@ -126,15 +137,16 @@ export function PanesPanel(props: {
       ) : (
         <Text color={TONE.up}>{glyphs.ok}</Text>
       );
-      return line(selected, 0, mark, `${glyphs.pipeline}${active.pipeline}`, active.stopped ? "stopped" : now ? describeStep(now.target, true) : active.done ? (failed ? "failed" : "done") : waitingWords(glyphs, Math.floor(width * 0.45)), failed || active.stopped ? TONE.failed : undefined);
+      return line(selected, at, mark, `${glyphs.pipeline}${active.pipeline}`, active.stopped ? "stopped" : now ? describeStep(now.target, true) : active.done ? (failed ? "failed" : "done") : waitingWords(glyphs, Math.floor(width * 0.45)), failed || active.stopped ? TONE.failed : undefined);
     }
     if (entry.type === "step") {
       const step = entry.step;
-      const label = step.kind === "pipeline" ? `${glyphs.pipeline}${step.label}` : shortStep(step);
-      if (step.state === "running") return line(selected, entry.depth ?? 1, <Text color={TONE.accent}>{glyphs.running[tick % glyphs.running.length]}</Text>, label, "running");
-      if (step.state === "waiting") return line(selected, entry.depth ?? 1, <Text dimColor>{glyphs.pending}</Text>, label, "waiting", "gray");
+      const name = step.kind === "pipeline" ? `${glyphs.pipeline}${entry.via && entry.via.length > DEEPEST ? hiddenChain(entry.via.slice(DEEPEST - 1), glyphs.arrow) : step.label}` : shortStep(step);
+      const label = <Text>{name}{folds(entry)}</Text>;
+      if (step.state === "running") return line(selected, at, <Text color={TONE.accent}>{glyphs.running[tick % glyphs.running.length]}</Text>, label, "running");
+      if (step.state === "waiting") return line(selected, at, <Text dimColor>{glyphs.pending}</Text>, label, "waiting", "gray");
       const mark = step.skipped ? <Text dimColor>{glyphs.skip}</Text> : step.ok ? <Text color={TONE.up}>{glyphs.ok}</Text> : <Text color={TONE.failed}>{glyphs.fail}</Text>;
-      return line(selected, entry.depth ?? 1, mark, label, step.skipped ? "" : !step.ok ? "failed" : step.durationMs >= 1000 ? `${(step.durationMs / 1000).toFixed(1)}s` : "", !step.ok && !step.skipped ? TONE.failed : undefined);
+      return line(selected, at, mark, label, step.skipped ? "" : !step.ok ? "failed" : step.durationMs >= 1000 ? `${(step.durationMs / 1000).toFixed(1)}s` : "", !step.ok && !step.skipped ? TONE.failed : undefined);
     }
     if (entry.type === "run") {
       const run = entry.run;
@@ -147,12 +159,12 @@ export function PanesPanel(props: {
           ? "gave up"
           : endedAs(run);
       const failedRun = restarts.gaveUp || (!run.alive && run.exitCode !== undefined && run.exitCode !== 0);
-      return line(selected, entry.depth ?? 1, <Text color={run.waiting ? TONE.busy : run.alive ? TONE.up : failedRun ? TONE.failed : TONE.stopped}>{glyphs.dot}</Text>, run.label, right, run.waiting ? TONE.busy : failedRun ? TONE.failed : undefined);
+      return line(selected, at, <Text color={run.waiting ? TONE.busy : run.alive ? TONE.up : failedRun ? TONE.failed : TONE.stopped}>{glyphs.dot}</Text>, run.label, right, run.waiting ? TONE.busy : failedRun ? TONE.failed : undefined);
     }
     const container = entry.container;
     const mood = containerMood(container);
     const color = mood.tone === "good" ? TONE.up : mood.tone === "busy" ? TONE.busy : mood.tone === "bad" ? TONE.failed : TONE.stopped;
-    return line(selected, entry.depth ?? 1, <Text color={color}>{glyphs.dot}</Text>, container.service, mood.word, mood.tone === "bad" ? TONE.failed : undefined);
+    return line(selected, at, <Text color={color}>{glyphs.dot}</Text>, container.service, mood.word, mood.tone === "bad" ? TONE.failed : undefined);
   };
 
   const header =
@@ -230,7 +242,7 @@ export function PanesPanel(props: {
           item?.type === "current"
             ? active && !active.done ? TONE.accent : "gray"
             : item?.type === "group"
-              ? groupTally(items, item.group.key).bad > 0 ? "red" : TONE.accent
+              ? groupTally(unfolded, item.group.key).bad > 0 ? "red" : TONE.accent
               : item?.type === "step"
                 ? item.step.ok || item.step.skipped ? "gray" : TONE.failed
                 : item && (item.type === "run" ? item.run.alive : containerMood(item.container).tone === "good") ? TONE.up : "gray"
@@ -261,7 +273,7 @@ export function PanesPanel(props: {
         ) : item?.type === "run" && !item.run.log ? (
           <Text dimColor>{`It runs in ${item.run.where ?? "a terminal window"} — its output is there.`}</Text>
         ) : item?.type === "group" ? (
-          <GroupSummary items={items} group={item.group} history={history} stats={stats} glyphs={glyphs} />
+          <GroupSummary items={unfolded} group={item.group} history={history} stats={stats} glyphs={glyphs} />
         ) : item?.type === "step" && shown.length === 0 ? (
           <Text dimColor wrap="wrap">
             {item.step.kind === "pipeline"

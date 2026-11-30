@@ -19,6 +19,11 @@ export interface Glyphs {
   pipeline: string;
   /** Before the words shown while waiting: a star, one column wide (an emoji would be two). */
   spark: string;
+  expanded: string;
+  collapsed: string;
+  branch: string;
+  last: string;
+  trunk: string;
   border: "round" | "classic";
 }
 
@@ -35,6 +40,11 @@ const UNICODE: Glyphs = {
   arrow: "›",
   pipeline: "⚡ ",
   spark: "✦",
+  expanded: "▾",
+  collapsed: "▸",
+  branch: "├",
+  last: "└",
+  trunk: "│",
   border: "round",
 };
 
@@ -51,6 +61,11 @@ const ASCII: Glyphs = {
   arrow: ">",
   pipeline: "",
   spark: "*",
+  expanded: "-",
+  collapsed: "+",
+  branch: "|",
+  last: "`",
+  trunk: "|",
   border: "classic",
 };
 
