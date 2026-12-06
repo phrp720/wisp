@@ -38,7 +38,7 @@ jobs:
           node cli/dist/bin/wisp.js --version
           node cli/dist/bin/wisp.js doctor
           node cli/dist/bin/wisp.js check
-          node cli/dist/bin/wisp.js "Check everything" --dry-run
+          node cli/dist/bin/wisp.js run "Check everything" --dry-run
           node cli/dist/bin/wisp.js spec > /dev/null
 
   website:
