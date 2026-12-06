@@ -796,6 +796,58 @@ code,
   margin-bottom: 8px;
 }
 
+.input-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+
+.input-row + .input-row {
+  border-top: 1px solid var(--border);
+}
+
+.input-name {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.input-ask {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.input-values {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.input-choice {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--secondary);
+}
+
+.input-choice.on {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .history-row {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
@@ -1186,6 +1238,13 @@ code,
   margin-left: 8px;
 }
 
+.sub-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: bottom;
+}
+
 .warning {
   color: var(--warning);
 }
@@ -1445,6 +1504,37 @@ input[type="checkbox"] {
 
 .side-head .search {
   margin-bottom: 0;
+}
+
+.who-picker {
+  width: 100%;
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+}
+
+.list-tools .who-picker {
+  margin-top: 0;
+}
+
+.who-picker:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.side-head .small-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .label-small.side-head {
@@ -3061,6 +3151,11 @@ input[type="checkbox"] {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.setup-check {
+  margin-top: 14px;
+  font-size: 13px;
 }
 
 .setup-note {

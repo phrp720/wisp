@@ -56,7 +56,22 @@ export async function waitFor(
   }
 }
 
-function listening(host: string, port: number): Promise<boolean> {
+const LOCAL = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]);
+
+export function localPort(wait: WaitSpec): { host: string; port: number } | undefined {
+  if ("seconds" in wait) return undefined;
+  if ("port" in wait) return LOCAL.has(wait.host) ? { host: wait.host, port: wait.port } : undefined;
+  try {
+    const url = new URL(fillEnv(wait.url));
+    if (!LOCAL.has(url.hostname)) return undefined;
+    const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+    return { host: url.hostname.replace(/^\[|\]$/g, ""), port };
+  } catch {
+    return undefined;
+  }
+}
+
+export function listening(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ host, port });
     const done = (ok: boolean) => {

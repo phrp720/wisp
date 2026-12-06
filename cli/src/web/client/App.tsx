@@ -11,7 +11,7 @@ import { SettingsView } from "./settings.js";
 import { RunningView } from "./running.js";
 import { Icon } from "./icons.js";
 import logo from "./logo.svg";
-import { chooseTheme, chosenTheme, systemTheme, type Theme } from "./theme.js";
+import { chooseTheme, chosenTheme, DEFAULT_THEME, type Theme } from "./theme.js";
 import { Modal } from "./ui.js";
 
 export type { Tab } from "./route.js";
@@ -53,7 +53,7 @@ export function App({ api }: { api: Api }) {
   const [problem, setProblem] = useState<string>();
   const [place, setPlace] = useState<Place>(() => readPlace(window.location.hash));
   const [dialog, setDialog] = useState<Dialog>();
-  const [theme, setTheme] = useState<Theme>(() => chosenTheme() ?? systemTheme());
+  const [theme, setTheme] = useState<Theme>(() => chosenTheme() ?? DEFAULT_THEME);
   const [toasts, setToasts] = useState<{ id: number; text: string; bad: boolean }[]>([]);
   const remembered = useRef<{ pipelines: PipelinesRoute; run?: string }>({ pipelines: {} });
   const [keys, setKeys] = useState(false);
@@ -116,7 +116,8 @@ export function App({ api }: { api: Api }) {
     [go],
   );
   const setRoute = useCallback((next: PipelinesRoute, replace = false) => go({ tab: "pipelines", ...next }, replace), [go]);
-  const setChosenRun = useCallback((id: string) => go({ tab: "history", run: id }, true), [go]);
+  const setChosenRun = useCallback((id: string) => go({ tab: "history", run: id, ...(place.who ? { who: place.who } : {}) }, true), [go, place.who]);
+  const setWho = useCallback((who: string) => go({ tab: place.tab, ...(place.tab === "history" && place.run ? { run: place.run } : {}), ...(who ? { who } : {}) }), [go, place.tab, place.run]);
 
   const say = useCallback((text: string, bad = false) => {
     const id = (counter.current += 1);
@@ -300,9 +301,9 @@ export function App({ api }: { api: Api }) {
         ) : tab === "settings" ? (
           <SettingsView snapshot={snapshot} api={api} controls={controls} />
         ) : tab === "running" ? (
-          <RunningView snapshot={snapshot} api={api} controls={controls} showStopped={showStopped} setShowStopped={setShowStopped} />
+          <RunningView snapshot={snapshot} api={api} controls={controls} showStopped={showStopped} setShowStopped={setShowStopped} who={place.who ?? ""} setWho={setWho} />
         ) : (
-          <HistoryView snapshot={snapshot} api={api} controls={controls} chosen={place.run} setChosen={setChosenRun} />
+          <HistoryView snapshot={snapshot} api={api} controls={controls} chosen={place.run} setChosen={setChosenRun} who={place.who ?? ""} setWho={setWho} />
         )}
       </main>
       {palette && snapshot ? (

@@ -85,7 +85,7 @@ export async function applyEdit(change: Edit): Promise<ActionAnswer> {
       return { ok: true, message: "Workspace created", file };
     }
     case "workspace-init": {
-      const file = await initFolder({ dir: String(change.dir ?? ""), name: String(change.name ?? ""), only: Array.isArray(change.only) ? change.only.filter((label): label is string => typeof label === "string") : [], ...(typeof change.icon === "string" ? { icon: change.icon } : {}), ...(typeof change.notes === "string" ? { notes: change.notes } : {}) });
+      const file = await initFolder({ dir: String(change.dir ?? ""), name: String(change.name ?? ""), only: Array.isArray(change.only) ? change.only.filter((label): label is string => typeof label === "string") : [], ...(typeof change.icon === "string" ? { icon: change.icon } : {}), ...(typeof change.notes === "string" ? { notes: change.notes } : {}), agents: change.agents === true });
       return { ok: true, message: "Workspace created", file };
     }
     case "workspace-details":

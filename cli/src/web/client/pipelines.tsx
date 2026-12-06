@@ -250,7 +250,7 @@ function WorkspacePage({
         <WorkspaceDialog
           title="Edit workspace"
           action="Save"
-          initial={{ name: workspace.name, icon: workspace.icon ?? "", notes: workspace.notes ?? "" }}
+          initial={{ name: workspace.ownName ?? workspace.name, icon: workspace.icon ?? "", notes: workspace.notes ?? "" }}
           close={() => setDialog(undefined)}
           submit={(values, failed) =>
             controls.act({ kind: "edit", edit: { op: "workspace-details", file: workspace.file, ...values } }, (answer) => (answer.ok ? setDialog(undefined) : failed(answer.errors ?? {})))

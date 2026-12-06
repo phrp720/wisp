@@ -34,6 +34,7 @@ export interface Run {
   /** The run in history that started it. */
   historyId?: string;
   agent?: string;
+  session?: string;
   /** 0 until a window's shell has written its PID file. */
   pid: number;
   pidFile?: string;
@@ -297,6 +298,7 @@ export interface RunInfo {
   /** The run in history that started it — how the Running list says "#4". */
   historyId?: string;
   agent?: string;
+  session?: string;
 }
 
 export interface StartRequest extends RunInfo {
@@ -399,6 +401,7 @@ function info(request: RunInfo): RunInfo {
     ...(request.pipeline ? { pipeline: request.pipeline } : {}),
     ...(request.historyId ? { historyId: request.historyId } : {}),
     ...(request.agent ? { agent: request.agent } : {}),
+    ...(request.session ? { session: request.session } : {}),
   };
 }
 
@@ -558,6 +561,7 @@ export async function restartRun(run: RunStatus): Promise<StartResult> {
     ...(run.pipeline ? { pipeline: run.pipeline } : {}),
     ...(run.historyId ? { historyId: run.historyId } : {}),
     ...(run.agent ? { agent: run.agent } : {}),
+    ...(run.session ? { session: run.session } : {}),
     invocation: run.invocation,
   });
 }

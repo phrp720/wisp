@@ -5,7 +5,7 @@ import type { HistoryEntry } from "../../../src/core/history.js";
 import type { RunStatus } from "../../../src/core/system/processes.js";
 import { interpret } from "../../../src/core/project/index.js";
 import { RESTART_MARK } from "../../../src/core/system/shell.js";
-import { childrenOf, containerDetails, filterPanes, foldPanes, groupPanes, paneKey, parentOf, waitingWords, maskEnv, nextTab, pastRuns, runDetails, shownTab, tabsOf, when } from "../../../src/tui/screens/panes.js";
+import { childrenOf, containerDetails, filterPanes, filterWho, foldPanes, groupPanes, paneKey, parentOf, waitingWords, maskEnv, nextTab, pastRuns, runDetails, shownTab, tabsOf, when } from "../../../src/tui/screens/panes.js";
 import type { PaneItem } from "../../../src/tui/state.js";
 
 const file = "/dev/shop/.wisp.json";
@@ -311,9 +311,21 @@ describe("commands an agent ran on its own", () => {
     const its = { ...web, id: "a1", label: "vitest", pipeline: undefined, agent: "Claude Code" };
     const items = groupPanes([], [mine, its] as RunStatus[], [], [shop], []);
     const groups = items.flatMap((item) => (item.type === "group" ? [item.group] : []));
-    expect(groups.map((group) => [group.title, group.agent])).toEqual(expect.arrayContaining([["Not from a pipeline", undefined], ["Not from a pipeline", "Claude Code"]]));
+    expect(groups.map((group) => [group.title, group.agent])).toEqual(expect.arrayContaining([["Not from a pipeline", undefined], ["Started by Claude Code", "Claude Code"]]));
     const agentKey = groups.find((group) => group.agent)?.key;
     expect(items.filter((item) => item.type === "run" && item.group === agentKey).map((item) => item.type === "run" && item.run.label)).toEqual(["vitest"]);
     expect(filterPanes(items, "claude").some((item) => item.type === "run" && item.run.label === "vitest")).toBe(true);
+  });
+  it("keeps one session's commands apart from another's, and shows only whose are asked for", () => {
+    const mine = { ...web, id: "m1", label: "notes", pipeline: undefined };
+    const first = { ...web, id: "a1", label: "vitest", pipeline: undefined, agent: "Claude Code", session: "s1" };
+    const second = { ...web, id: "a2", label: "server", pipeline: undefined, agent: "Claude Code", session: "s2" };
+    const items = groupPanes([], [mine, first, second] as RunStatus[], [], [shop], []);
+    expect(items.filter((item) => item.type === "group" && item.group.agent)).toHaveLength(2);
+    const labels = (who: string) => filterWho(items, who).flatMap((item) => (item.type === "run" ? [item.run.label] : item.type === "group" ? [`[${item.group.title}]`] : []));
+    expect(labels("session:s1")).toEqual(["[Started by Claude Code]", "vitest"]);
+    expect(labels("agent:Claude Code").filter((label) => !label.startsWith("["))).toEqual(expect.arrayContaining(["vitest", "server"]));
+    expect(labels("you")).toEqual(["[Not from a pipeline]", "notes"]);
+    expect(filterWho(items, "")).toBe(items);
   });
 });

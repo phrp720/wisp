@@ -17,7 +17,7 @@ describe("doing everything without JSON", () => {
     app.stdin.write("\r");
     await tick();
     await tick();
-    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Work on Shop"]));
+    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Work on Shop"], false));
     await eventually(() => expect(app.lastFrame()).toContain("Trust infra?"));
   });
 

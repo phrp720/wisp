@@ -11,6 +11,7 @@ export interface ProjectValues {
   icon: string;
   notes: string;
   only: string[];
+  agents: boolean;
 }
 
 export function ProjectSetup({ api, submit, close }: { api: Api; submit: (values: ProjectValues, failed: (message: string) => void) => void; close: () => void }) {
@@ -22,6 +23,7 @@ export function ProjectSetup({ api, submit, close }: { api: Api; submit: (values
   const named = useRef(false);
   const [icon, setIcon] = useState("");
   const [notes, setNotes] = useState("");
+  const [agents, setAgents] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string>();
   const [step, setStep] = useState<1 | 2>(1);
@@ -67,7 +69,7 @@ export function ProjectSetup({ api, submit, close }: { api: Api; submit: (values
   const found = draft?.ok ? draft.pipelines : [];
   const create = () => {
     if (!draft?.ok || !name.trim()) return;
-    submit({ dir: draft.dir, name: name.trim(), icon: icon.trim(), notes: notes.trim(), only: [...chosen] }, setProblem);
+    submit({ dir: draft.dir, name: name.trim(), icon: icon.trim(), notes: notes.trim(), only: [...chosen], agents }, setProblem);
   };
 
   if (step === 2 && draft?.ok) {
@@ -186,6 +188,11 @@ export function ProjectSetup({ api, submit, close }: { api: Api; submit: (values
       <Field label="Notes (optional)" hint="One line on what it is for, shown under its name">
         <input autoComplete="off" data-1p-ignore value={notes} placeholder="The shop, its API and the admin" onChange={(event) => setNotes(event.target.value)} />
       </Field>
+
+      <label className="check setup-check" title="Adds a short section to AGENTS.md (and CLAUDE.md, if there is one), so the commands agents start show here">
+        <input type="checkbox" checked={agents} onChange={(event) => setAgents(event.target.checked)} />
+        Tell agents to run their commands through Wisp
+      </label>
 
       {draft?.ok && found.length === 0 ? <div className="setup-note">Nothing to run turned up here. It writes an empty file, and you add pipelines yourself.</div> : null}
       {draft?.ok && found.length > 0 ? <div className="setup-note">It found {found.length === 1 ? "1 pipeline" : `${found.length} pipelines`} to suggest. You pick them next.</div> : null}

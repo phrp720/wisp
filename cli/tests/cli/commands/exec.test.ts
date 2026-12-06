@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { commandLine, defaultName, exec } from "../../../src/cli/commands/exec.js";
+import { stop } from "../../../src/cli/commands/processes.js";
 import { listHistory } from "../../../src/core/history.js";
 import { listRuns, stopRun } from "../../../src/core/system/processes.js";
 
@@ -29,6 +30,7 @@ afterEach(async () => {
   process.exitCode = undefined;
   delete process.env["WISP_HOME"];
   delete process.env["WISP_AGENT"];
+  delete process.env["WISP_AGENT_SESSION"];
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -85,6 +87,29 @@ describe("wisp exec", () => {
     const running = (await listRuns()).filter((run) => run.alive && run.label === "ticker");
     expect(running).toHaveLength(1);
     expect(running[0]?.pipeline).toBeUndefined();
+  });
+
+  it("keeps the agent session on what it starts, and stops only that session's commands when asked", async () => {
+    const loop = ["sh", "-c", "while true; do sleep 1; done"];
+    process.env["WISP_AGENT"] = "Codex";
+    process.env["WISP_AGENT_SESSION"] = "first";
+    await exec.run(loop, { detach: true, name: "one", json: true });
+    await exec.run(loop, { detach: true, name: "two", json: true });
+    process.env["WISP_AGENT_SESSION"] = "second";
+    await exec.run(loop, { detach: true, name: "three", json: true });
+    const sessions = (await listRuns()).filter((run) => run.alive).map((run) => [run.label, run.agent, run.session]);
+    expect(sessions).toEqual(expect.arrayContaining([["one", "Codex", "first"], ["two", "Codex", "first"], ["three", "Codex", "second"]]));
+    const history = await listHistory();
+    expect(history.find((entry) => entry.pipeline === "one")).toMatchObject({ agent: "Codex", session: "first" });
+
+    process.env["WISP_AGENT_SESSION"] = "first";
+    printed.length = 0;
+    await stop.run([], { session: true, json: true });
+    expect((json()["stopped"] as { label: string }[]).map((run) => run.label).sort()).toEqual(["one", "two"]);
+    expect((await listRuns()).filter((run) => run.alive).map((run) => run.label)).toEqual(["three"]);
+    printed.length = 0;
+    await stop.run([], { session: "second", json: true });
+    expect((json()["stopped"] as { label: string }[]).map((run) => run.label)).toEqual(["three"]);
   });
 
   it("asks for a command when given none", async () => {

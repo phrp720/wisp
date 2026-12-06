@@ -60,6 +60,7 @@ export async function runPlan(
     historyId,
     started: [],
     since: Date.now(),
+    waits: steps.flatMap((step) => (step.target.kind === "wait" && step.target.wait ? [{ file: step.workspace.file, wait: step.target.wait }] : [])),
     composeFiles: new Set(),
   };
 
@@ -95,6 +96,7 @@ export async function runPlan(
     pipeline: options.label,
     ...(options.trigger ? { trigger: options.trigger } : {}),
     ...(options.agent ? { agent: options.agent } : {}),
+    ...(options.session ? { session: options.session } : {}),
     ...(inputs ? { inputs } : {}),
     startedAt: startedAt.toISOString(),
     finishedAt: new Date().toISOString(),

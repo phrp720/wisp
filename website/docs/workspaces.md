@@ -27,6 +27,18 @@ A `.wisp.local.json` beside a project's file is merged into it. Its pipelines ar
 and one with the same label replaces the project's. Your own pipelines, without touching
 the shared file. Add it to `.gitignore`.
 
+## Git worktrees
+
+Each worktree of a repository is a workspace of its own, named with its branch: `Shop` for
+the main checkout, `Shop · feature` for a worktree on `feature`. That name shows in the
+dashboard, Running and History, so you can tell which branch's server is which, and which
+worktree an agent is working in. Run one from anywhere with `wisp run shop@feature dev`.
+
+Two worktrees can't both have the same server on the same port. Rather than let the second
+one's wait pass on the first one's server, Wisp stops it with a message that says which
+worktree holds the port. Stop that one, or give this worktree its own ports in its
+`.wisp.local.json`.
+
 ## Personal workspaces
 
 Tasks that belong to no repository go in a personal workspace: a tunnel to a database, the

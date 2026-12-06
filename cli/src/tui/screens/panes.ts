@@ -1,4 +1,5 @@
 import { cleanOutput } from "../../core/text/ansi.js";
+import { type Starter, startedBy as startedByWho } from "../../core/text/who.js";
 import { type Container, containerMood, type ContainerStats } from "../../core/system/docker.js";
 import { allSteps, baseLabel, type HistoryEntry, type HistoryStep } from "../../core/history.js";
 import { tildify } from "../../core/paths.js";
@@ -29,8 +30,8 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
 
   for (const run of runs) {
     const pipeline = run.pipeline;
-    const key = `${run.workspace}#${pipeline ?? (run.agent ? `agent:${run.agent}` : "")}`;
-    add({ key, workspace: run.workspace, workspaceName: nameOf(run.workspace, run.workspaceName), ...(pipeline ? { pipeline } : {}), ...(!pipeline && run.agent ? { agent: run.agent } : {}), title: pipeline ?? "Not from a pipeline" }, { type: "run", run, group: key });
+    const key = `${run.workspace}#${pipeline ?? (run.agent ? `agent:${run.agent}${run.session ? `#${run.session}` : ""}` : "")}`;
+    add({ key, workspace: run.workspace, workspaceName: nameOf(run.workspace, run.workspaceName), ...(pipeline ? { pipeline } : {}), ...(!pipeline && run.agent ? { agent: run.agent } : {}), ...(!pipeline && run.session ? { session: run.session } : {}), title: pipeline ?? (run.agent ? `Started by ${run.agent}` : "Not from a pipeline") }, { type: "run", run, group: key });
   }
   for (const container of containers) {
     // The pipeline whose compose step starts this file is the container's owner.
@@ -72,6 +73,7 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
     if (entry && baseLabel(entry.pipeline) === found.group.pipeline && entry.number) {
       found.group.number = entry.number;
       if (entry.agent) found.group.agent = entry.agent;
+      if (entry.session) found.group.session = entry.session;
     }
   }
   nestNeededPipelines(groups, history);
@@ -301,6 +303,21 @@ export function startedBy(run: RunStatus, history: HistoryEntry[], pipeline: str
 
 /** The tasks under a pipeline in the Running list. */
 /** Everything under a pipeline in the Running list: its pipeline's steps and what is running. */
+export function starterOf(item: PaneItem, groups: Map<string, PaneGroup>): Starter {
+  if (item.type === "run") return { agent: item.run.agent, session: item.run.session, startedAt: item.run.startedAt };
+  if (item.type === "group") return { agent: item.group.agent, session: item.group.session };
+  if (item.type === "current") return {};
+  const group = groups.get(item.group);
+  return { agent: group?.agent, session: group?.session };
+}
+
+export function filterWho(items: PaneItem[], who: string): PaneItem[] {
+  if (!who) return items;
+  const groups = new Map(items.flatMap((item) => (item.type === "group" ? [[item.group.key, item.group] as const] : [])));
+  const kept = new Set(items.filter((item) => item.type !== "group" && startedByWho(who, starterOf(item, groups))));
+  return items.filter((item) => kept.has(item) || (item.type === "group" && (allMembers(items, item.group.key).some((member) => kept.has(member)) || (allMembers(items, item.group.key).length === 0 && startedByWho(who, starterOf(item, groups))))));
+}
+
 export function allMembers(items: PaneItem[], key: string): PaneItem[] {
   return items.filter((item) => (item.type === "run" || item.type === "container" || item.type === "step") && item.group === key);
 }

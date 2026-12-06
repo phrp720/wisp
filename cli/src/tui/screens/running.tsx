@@ -41,6 +41,7 @@ export function PanesPanel(props: {
   stats: Map<string, ContainerStats>;
   dockerError?: string | undefined;
   all: boolean;
+  who?: string | undefined;
   index: number;
   log: string;
   scroll: number;
@@ -56,7 +57,7 @@ export function PanesPanel(props: {
   height: number;
   columns: number;
 }) {
-  const { items, unfolded = items, hidden, activity, history, query, typing, runs, active, tick, stats, dockerError, all, index, log, scroll, full, reads = [], logQuery = "", logTyping = false, glyphs, height, columns } = props;
+  const { items, unfolded = items, hidden, activity, history, query, typing, runs, active, tick, stats, dockerError, all, who, index, log, scroll, full, reads = [], logQuery = "", logTyping = false, glyphs, height, columns } = props;
   const listWidth = paneListWidth(columns);
   const item = items[index];
   const tabs = tabsOf(item);
@@ -118,9 +119,9 @@ export function PanesPanel(props: {
         at,
         null,
         <Text>
-          {entry.group.pipeline ? `${glyphs.pipeline}${entry.group.title}` : entry.group.title}
+          {entry.group.pipeline ? `${glyphs.pipeline}${entry.group.title}` : entry.group.agent ? <Text color={TONE.accent}>{`${glyphs.spark} ${entry.group.title}`}</Text> : entry.group.title}
           {number ? <Text dimColor bold={false}>{` #${number}`}</Text> : null}
-          {entry.group.agent ? <Text color={TONE.accent} bold={false}>{` ${glyphs.spark} ${entry.group.agent}`}</Text> : null}
+          {entry.group.agent && entry.group.pipeline ? <Text color={TONE.accent} bold={false}>{` ${glyphs.spark} ${entry.group.agent}`}</Text> : null}
           {folds(entry)}
         </Text>,
         state.text,
@@ -211,9 +212,10 @@ export function PanesPanel(props: {
         <Box flexDirection="column" width={listWidth} flexShrink={0} borderStyle={glyphs.border} borderColor={TONE.accent} paddingX={1} overflow="hidden">
           <Text bold>
             {all ? "Running and stopped" : "Running"}
+            {who ? <Text color={TONE.accent} bold={false}>{` · ${who === "You" ? "yours" : `by ${who}`}`}</Text> : null}
           </Text>
           {typing || query ? <SearchLine query={query} typing={typing} /> : null}
-          {items.length === 0 ? <Text dimColor>{query ? `Nothing matches “${query}”. esc clears it.` : all ? "Nothing has run yet." : "Nothing is running right now. Run a pipeline from the Pipelines tab (1), or press \"o\" to show the ones that stopped."}</Text> : null}
+          {items.length === 0 ? <Text dimColor>{query ? `Nothing matches “${query}”. esc clears it.` : who ? "Nothing they started is here. w for the next." : all ? "Nothing has run yet." : "Nothing is running right now. Run a pipeline from the Pipelines tab (1), or press \"o\" to show the ones that stopped."}</Text> : null}
           {dockerError ? <Text color="yellow" wrap="wrap">{`Docker: ${dockerError}`}</Text> : null}
           {list.visible.map((row) => (
             <Box key={row.key}>{row.kind === "item" ? nodeOf(items[row.at] as PaneItem, row.at) : row.kind === "heading" ? <Text bold dimColor>{row.text}</Text> : <Text> </Text>}</Box>
@@ -317,7 +319,7 @@ export function GroupSummary({ items, group }: { items: PaneItem[]; group: PaneG
       )}
       <Text> </Text>
       <Text dimColor>
-        {group.pipeline ? `x stops all of ${group.pipeline} · r restarts it · ↓ to a step for its output` : "Not started by a pipeline — choose one to stop it or see its output."}
+        {group.pipeline ? `x stops all of ${group.pipeline} · r restarts it · ↓ to a step for its output` : group.agent ? `x stops everything ${group.agent} started here · ↓ to one for its output` : "Not started by a pipeline — choose one to stop it or see its output."}
       </Text>
     </Box>
   );

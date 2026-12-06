@@ -130,6 +130,7 @@ export function HelpPanel({ glyphs, height, tab = "pipelines" }: { glyphs: Glyph
         ["/", "filter the list, or the log in full screen"],
         ["x  r", "stop · restart"],
         ["o", "show the ones that stopped too"],
+        ["w", "only what you, an agent or one of its sessions started"],
         ["esc  p", "back to the pipelines"],
       ],
     ],

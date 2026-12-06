@@ -24,6 +24,9 @@ changed since you trusted it, the lines that changed come first (`↑↓` scroll
 - Changes you make yourself, through the dashboard's editor, keep the file trusted.
 - Your [personal workspaces](./workspaces#personal-workspaces) are yours, so their commands
   run without asking.
+- A new [git worktree](./workspaces#git-worktrees) of a repository you trusted doesn't ask
+  again, as long as its file is exactly the one you approved. Change a line, or add a
+  `.wisp.local.json`, and it asks like any other file.
 
 ## A pipeline never runs halfway
 

@@ -40,7 +40,7 @@ How names are matched: [Running pipelines](./running-pipelines#how-wisp-reads-a-
 |---|---|
 | `wisp ps` | what's running: status, uptime, restarts; `--all` adds finished ones, `--clear` forgets them |
 | `wisp logs <name>` | what one printed; `-f` follows it, `-n 500` shows more lines, `--grep error` keeps the lines that match, `--since-restart` only what it printed since it last restarted |
-| `wisp stop <name>` | stop one, and everything it started; `--all` stops every one |
+| `wisp stop <name>` | stop one, and everything it started; `--all` stops every one, `--session` everything an agent's session started |
 | `wisp history` | past runs of this project; `--all` for every project |
 | `wisp history <id>` | one run, step by step; `--log 3` prints what step 3 printed |
 | `wisp history [id \| pipeline] --clear` | delete a run, a pipeline's runs, or this project's (`--all`: every project's) |
@@ -68,6 +68,7 @@ How names are matched: [Running pipelines](./running-pipelines#how-wisp-reads-a-
 | `wisp rename [workspace] <pipeline> <new name>` | rename a pipeline and every step that runs it; asks for [trust](./trust) again |
 | `wisp doctor` | what works on this machine, and where Wisp keeps its files |
 | `wisp help agents` | the full reference, for AI agents (also `wisp spec`) |
+| `wisp agents setup` | add a section to the project's `AGENTS.md` (and `CLAUDE.md`) telling its agents to run their commands through Wisp, so you see them; `wisp agents remove` takes it out |
 
 ## Environment variables
 

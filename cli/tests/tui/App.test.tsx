@@ -1181,10 +1181,14 @@ describe("the TUI", () => {
     await tick();
     await eventually(() => expect(app.lastFrame()).toContain("Set up 2 pipelines"));
     await tick();
+    expect(app.lastFrame()).toContain("[ ] Tell agents to run their commands through Wisp");
+    app.stdin.write("t");
+    await tick();
+    await eventually(() => expect(app.lastFrame()).toContain("[✓] Tell agents to run their commands through Wisp"));
     app.stdin.write("\r");
     await tick();
     await tick();
-    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Work on Shop", "Check"]));
+    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Work on Shop", "Check"], true));
   });
 
   it("stops offering setup in a folder after d, don't ask again", async () => {
@@ -1309,6 +1313,30 @@ describe("the mouse", () => {
     await tick();
     await eventually(() => expect(frame()).toMatch(/❯ ▾ Not from a pipeline/));
     expect(frame()).toContain("● worker");
+  });
+
+  it("shows only what an agent started with w, and x on its group stops all of it", async () => {
+    const agents = { ...worker, agent: "Claude Code", session: "s1" };
+    const tests = { ...worker, id: "k2", label: "vitest", command: "vitest", asset: "command:vitest", agent: "Claude Code", session: "s1" };
+    const stop = vi.fn(() => true);
+    const app = await open(services({ runs: async () => [web, agents, tests] as never, tail: async () => "ready", stop }));
+    app.stdin.write("p");
+    await tick();
+    await tick();
+    await eventually(() => expect(app.lastFrame()).toContain("web dev"));
+    app.stdin.write("w");
+    await tick();
+    await eventually(() => expect(app.lastFrame()).toContain("Running · yours"));
+    expect(app.lastFrame()).not.toContain("vitest");
+    app.stdin.write("w");
+    await tick();
+    await eventually(() => expect(app.lastFrame()).toContain("Running · by Claude Code"));
+    expect(app.lastFrame()).not.toContain("web dev");
+    await tick();
+    app.stdin.write("x");
+    await tick();
+    await eventually(() => expect(stop).toHaveBeenCalledTimes(2));
+    expect(stop.mock.calls.map((call) => (call as unknown as [{ id: string }])[0].id).sort()).toEqual(["k1", "k2"]);
   });
 
   it("scrolls the logs with the wheel over them, and moves the selection over the list", async () => {
@@ -1492,7 +1520,7 @@ describe("the mouse", () => {
     mouse.emit({ kind: "click", ...(await spot(frame, "Set up 1 pipeline")) });
     await tick();
     await tick();
-    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Check"]));
+    await eventually(() => expect(setUp).toHaveBeenCalledWith(suggestion, ["Check"], false));
   });
 
   it("opens the notification settings from a click on the webhook warning, from anywhere", async () => {

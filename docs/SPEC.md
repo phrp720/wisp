@@ -201,6 +201,19 @@ skipped quietly. OS names: `macos`, `linux`, `windows`.
 Commands, and files or apps that would execute when opened, **do not run** until the
 user approves that exact file with `wisp trust`. Any edit to the file or its local
 override withdraws approval until it is approved again. Personal workspaces are trusted.
+So is a file in a git worktree that is byte for byte one the user trusted in another worktree
+of the same repository, at the same place in it, with the same local override (or none).
+
+## Worktrees
+
+Each git worktree's `.wisp.json` is a workspace of its own. A linked worktree's name has
+its branch added (`Shop · feature`), everywhere: the dashboard, History, `ps --json` and
+`wisp run shop@feature <pipeline>` (or `shop-feature`); the main checkout keeps the plain
+name. Two worktrees running the same pipeline would fight over its ports, and a wait for a
+port would pass on the other worktree's server: so a command whose twin from another
+worktree is running, while a port its pipeline waits for is already taken, does not start.
+The step fails, naming the run that holds the port. Stop it, or give the worktree its own
+ports in its `.wisp.local.json` (which, being part of the file, needs trusting).
 
 Running a pipeline that needs something not yet approved starts nothing: at a terminal it
 shows the list and asks to trust and run; without one, or with `--json`, it exits 1 with
@@ -225,7 +238,7 @@ to approve it.**
 | `wisp ui [--port <port>] [--no-open] [--json]` | the web dashboard, for the person: what each workspace can run (with a diagram of each pipeline), what is running as a tree with live logs, and History. Each pipeline has a page with its plan (pipelines it needs open in place), its recent runs, how long they took and which step fails most, and a dry run; each run has its diagram and a timeline of when each step ran. It checks a file (errors, warnings, the commands it would run, what changed since it was trusted), and runs, restarts and stops pipelines, commands and containers, with the same rules as the terminal: an untrusted file never runs, and it can be trusted from the page only when a person started `wisp ui` at a terminal (never when an agent did), for exactly the version shown. The same goes for editing: workspaces, pipelines, their steps, inputs and what each step waits for, and deleting runs, as the dashboard does; a pipeline asks its questions first, and one already running asks before restarting. It listens on 127.0.0.1 only (port 4777, or the next free one) and answers only with the token in the address it prints. It keeps serving until stopped; `--json` prints `{ url, port }` first. Not for agents to run pipelines through: use `wisp run` and `wisp exec` |
 | `wisp exec [-d] [--name <name>] [--json] -- <command>` | run one command that is in no pipeline, in this folder, and keep it: History has its output and result (trigger `exec`), and it exits with the command's own code. `-d` runs it in the background, for a server: it shows in the dashboard's Running tab, `wisp logs <name>` reads it, `wisp stop <name>` stops it, and asking again while it runs starts nothing (`alreadyRunning: true`). One argument is run as written by the shell (`wisp exec "pnpm lint && pnpm test"`); several are quoted word by word. `--json` prints `{ ok, label, command, history, exitCode, output }` (the last 40 lines), or `run` with `-d` |
 | `wisp pick [workspace]` | at a terminal, choose a pipeline from a list and run it; without one it asks nothing, prints what `wisp show` would and exits 1 because nothing ran; with `--json` it prints that list as JSON and exits 0 |
-| `wisp init [--print] [--yes] [--only <pipelines>] [--empty] [--name <name>]` | write a `.wisp.json` from what the project has, at its root and one folder down: package.json and Deno; Python (Django, FastAPI, Flask, pytest, ruff, uv, poetry); Gradle and Maven (Spring Boot); Go; Rust; Rails; PHP and Laravel; .NET; Elixir and Phoenix; docker compose, Makefile, justfile, mise, Taskfile, Procfile. `--only "Check,Work on api"` keeps just those of the suggested pipelines |
+| `wisp init [--print] [--yes] [--only <pipelines>] [--empty] [--name <name>] [--agents]` | write a `.wisp.json` from what the project has, at its root and one folder down: package.json and Deno; Python (Django, FastAPI, Flask, pytest, ruff, uv, poetry); Gradle and Maven (Spring Boot); Go; Rust; Rails; PHP and Laravel; .NET; Elixir and Phoenix; docker compose, Makefile, justfile, mise, Taskfile, Procfile. `--only "Check,Work on api"` keeps just those of the suggested pipelines; `--agents` also runs `wisp agents setup` |
 | `wisp init --personal --name <name> [--json]` | create an empty personal workspace, for what belongs to no repository; prints its file |
 | `wisp check [path] [--json]` | validate a file, or the one in a folder: errors, warnings, what would run |
 | `wisp show [workspace] [--json]` | a workspace's pipelines: label, slug, notes, what is up, and each one's steps |
@@ -236,12 +249,13 @@ to approve it.**
 | `wisp history [pipeline \| id] [--log <n>] [--json]` | past runs, each step's result, duration and output; `notified: [{ url, ok, problem? }]` says which webhooks the run's notification reached |
 | `wisp history [pipeline \| id] --clear [--all]` | delete a run, a pipeline's runs, or this project's (every project's with `--all`); runs still going are kept |
 | `wisp hook <git-hook> <pipeline>` · `--list` · `--remove` | run a pipeline from a git hook |
-| `wisp ps [--all] [--json]` · `wisp logs <run> [-f] [-n <lines>] [--grep <pattern>] [--since-restart]` · `wisp stop <run> \| --all` | what Wisp has running; in `ps --json`, `restarts` counts how often a command was brought back, `lastExit` is the code it last exited with, `gaveUp` means it stopped restarting, and `agent` is the agent that started it; `--grep` keeps the lines that match (a regular expression, case ignored), `--since-restart` only its last restart and what it printed after |
+| `wisp ps [--all] [--json]` · `wisp logs <run> [-f] [-n <lines>] [--grep <pattern>] [--since-restart]` · `wisp stop <run> \| --all \| --session [id]` | what Wisp has running; in `ps --json`, `restarts` counts how often a command was brought back, `lastExit` is the code it last exited with, `gaveUp` means it stopped restarting, `agent` is the agent that started it and `session` its session; `stop --session` stops everything the current agent session started (or the session named), `--json` prints `{ stopped, alreadyStopped }`; `--grep` keeps the lines that match (a regular expression, case ignored), `--since-restart` only its last restart and what it printed after |
 | `wisp scan <dir>` | find project files under a directory |
 | `wisp notify [failures\|changes\|all\|off] [--test] [--reveal] [--json]` · `wisp notify screen on\|off` · `wisp notify add <url> [workspace...]` · `wisp notify remove <url \| n> [workspace...]` | when Wisp tells the user about a run they might have missed (nobody watched it, or it took over 30s): a desktop notification (unless `screen off`: webhooks only), and every webhook for all workspaces or for the run's own (https only, or http to localhost). With no workspace, `add` is for every workspace and `remove` removes the webhook; `--json` lists `webhooks: [{ number, url, workspaces, lastDelivery }]`, `workspaces: null` meaning every one, `lastDelivery` `{ at, ok, problem? }` or null. The url is shown without its secret part; remove a webhook by its number. `--reveal` shows whole addresses: don't use it unless the user asks. `changes` tells once when a pipeline starts failing and once when it works again, for checks run from cron. The user's own setting: don't change it for them. `WISP_NOTIFY=off` silences one command |
 | `wisp doctor [--json]` | what works here, and where files live |
 | `wisp completion [zsh\|bash\|fish] [--install]` | tab completion for workspaces, pipelines and commands (for the user to set up) |
 | `wisp help agents` · `wisp spec` | this reference |
+| `wisp agents setup \| remove [--dry-run] [--json]` | add a Wisp section to this project's `AGENTS.md` (created if missing) and `CLAUDE.md` (when there is one and it doesn't only point at `AGENTS.md`), telling its agents to run their commands through Wisp; run again, it updates the section in place; `remove` takes it out. `--json` prints `{ folder, dryRun, files: [{ file, change }] }` |
 | `wisp help all` | the help with every command, the setup ones included |
 
 Run flags: `--dry-run` (show what would happen and where, change nothing), `--inline`
@@ -256,9 +270,16 @@ first, an app on a server, a nightly backup, a check that a site is up) are at
 https://willowisp.dev/docs/use-cases.md; every docs page is Markdown at `/docs/<page>.md`.
 
 What you start through Wisp, the person sees: in the dashboard's Running tab, with its output,
-and in History. Each run and command keeps who started it as `agent`. Wisp knows Claude Code
-(`CLAUDECODE`) and Gemini CLI (`GEMINI_CLI`) from their environment; any other agent sets
-`WISP_AGENT=<its name>`.
+and in History. Each run and command keeps who started it as `agent`, and the agent's session
+as `session`, so the person can see what one conversation started and filter by it. Wisp knows
+Claude Code, Codex, Gemini CLI, Copilot CLI, Amp, Cursor and OpenCode from what they set in
+the environment, and takes the session they name (`CLAUDE_CODE_SESSION_ID`,
+`CODEX_THREAD_ID`, `AMP_CURRENT_THREAD_ID`, ...). Any other agent sets
+`WISP_AGENT=<its name>`, and `WISP_AGENT_SESSION=<an id>` for its session, which always
+wins. An agent that names no session gets one from its own process (`pid-<pid>-<start>`),
+the first above Wisp that is not a shell, so one conversation is still one session. `wisp agents setup` writes these instructions
+into the project's `AGENTS.md` (and `CLAUDE.md`, if there is one), `wisp agents remove` takes
+them out again; `wisp init --agents` does it while setting up.
 
 1. `wisp spec` (this), then `wisp show --json` to see what exists. In a project
    without a file, `wisp init --yes` writes one from its scripts (`--empty` for one with no
@@ -279,7 +300,8 @@ and in History. Each run and command keeps who started it as `agent`. Wisp knows
    need for a moment), use `wisp exec -- <command>` instead of your own shell, and
    `wisp exec -d --name <name> -- <command>` for one that keeps running. The person sees
    it in the dashboard and History, and nothing is left running that nobody knows about.
-   Stop what you started with `wisp stop <name>` when you are done.
+   Stop what you started with `wisp stop <name>`, or all of it at once with
+   `wisp stop --session`, when you are done.
 
 ## The TUI
 

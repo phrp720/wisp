@@ -13,7 +13,7 @@ import { SetupPanel, TrustPanel } from "./components/dialogs.js";
 import { PipelineEditor } from "./screens/editor.js";
 import { Choice, Form } from "./components/forms.js";
 import { type Glyphs, glyphs as defaultGlyphs } from "./terminal/glyphs.js";
-import { HistoryScreen } from "./screens/history.js";
+import { HistoryScreen, shortWhen } from "./screens/history.js";
 import { pipelineWindow, Empty, FIRST_PIPELINE_LINE, SearchPanel, WorkspaceList, workspaceListWidth, WorkspacePanel, workspaceRows } from "./screens/home.js";
 import { type Library, ordered, search, type Services } from "./model.js";
 import { HelpPanel, RunProgress } from "./components/panels.js";
@@ -21,7 +21,8 @@ import { SettingsScreen } from "./screens/settings.js";
 import { KeysContext, useKeyRoot, useKeys } from "./terminal/keys.js";
 import { type MouseListener, MouseContext, type MouseSource } from "./terminal/mouse.js";
 import { PanesPanel } from "./screens/running.js";
-import { childrenOf, filterPanes, foldPanes, groupPanes, logWindow, nextTab, nextWithLog, paneKey, paneSpotAt, parentOf, shownTab } from "./screens/panes.js";
+import { allMembers, childrenOf, filterPanes, filterWho, foldPanes, groupPanes, logWindow, nextTab, nextWithLog, paneKey, paneSpotAt, parentOf, shownTab } from "./screens/panes.js";
+import { whoChoices } from "../core/text/who.js";
 import { type Activity, clamp, type Focus, markFirst, needsTrust, type Notice, type PaneItem, type RunState, SELF_DRIVEN, useLatest, useTerminalSize, type View, visibleRuns, waitingForTrust } from "./state.js";
 import { spell } from "./terminal/spells.js";
 import { useContainers, useContainerStats, useRecent, useRuns, useSelectedLog } from "./watch.js";
@@ -209,14 +210,16 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
 
   const unfoldedPanes: PaneItem[] =
     view.kind === "processes"
-      ? filterPanes(
+      ? filterWho(filterPanes(
           // Running shows what runs. The run in progress sits at the top while it goes; once
           // it is done it is History's — kept here only while you are reading its output.
           groupPanes(active && (!active.done || watchingDone.current) ? [{ type: "current" }] : [], visibleRuns(runs, view.all), containers.filter((container) => view.all || container.state === "running" || container.state === "restarting" || container.exitCode !== 0), reads, recent),
           view.query ?? "",
           active?.pipeline,
-        )
+        ), view.who ?? "")
       : [];
+  const whoList = view.kind === "processes" ? whoChoices(visibleRuns(runs, view.all).map((run) => ({ agent: run.agent, session: run.session, startedAt: run.startedAt })), shortWhen) : [];
+  const whoLabel = view.kind === "processes" && view.who ? whoList.find((choice) => choice.value === view.who)?.label : undefined;
   const { items: paneItems, hidden: hiddenPanes } = view.kind === "processes" && !view.query ? foldPanes(unfoldedPanes, folded) : { items: unfoldedPanes, hidden: new Map<string, number>() };
   const processIndex =
     view.kind === "processes"
@@ -584,6 +587,15 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
             .catch((error: unknown) => setMessage(describe(error)));
           return;
         }
+        if (input === "x" && item.group.agent) {
+          const theirs = allMembers(list, item.group.key).flatMap((member) => (member.type === "run" && member.run.alive ? [member.run] : []));
+          for (const run of theirs) {
+            expected.current.add(run.id);
+            services.stop(run);
+          }
+          void services.runs().then(setRuns);
+          return say(theirs.length === 0 ? "Nothing of it is running" : `Stopped ${theirs.length === 1 ? (theirs[0] as (typeof theirs)[number]).label : `${theirs.length} commands`} ${item.group.agent} started`);
+        }
         if (input === "x" || input === "r") return setMessage("These were not started by a pipeline — stop them one by one");
       }
       // The run itself: open its steps, stop it, or retry what failed.
@@ -641,6 +653,14 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
       if (input === "f") return setView({ ...view, full: !view.full });
       // o: the old ones too, the runs that stopped.
       if (input === "o") return setView({ ...rest, all: !view.all, index: 0 });
+      if (input === "w") {
+        if (whoList.length <= 2 && !view.who) return setMessage("Only you started what is here");
+        const at = whoList.findIndex((choice) => choice.value === (view.who ?? ""));
+        const next = whoList[(at + 1) % whoList.length];
+        const { who: _who, ...others } = rest;
+        setMessage(next?.value ? `Showing what ${next.value === "you" ? "you" : next.label} started · w for the next` : "Showing everyone's");
+        return setView({ ...others, ...(next?.value ? { who: next.value } : {}), index: 0, scroll: 0 });
+      }
       if (input === "r") {
         const run = item?.type === "run" ? item.run : undefined;
         if (!run) return;
@@ -717,8 +737,8 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
     // your own. E hands the file itself to your editor, for those who want it.
     if (input === "E") return void edit(current);
     if (input === "e" && focus === "workspaces") {
-      const { file, name, icon, notes, personal, local } = current.workspace;
-      return setView({ kind: "edit-workspace", file, name, icon: icon ?? "", notes: notes ?? "", personal, local: Boolean(local) });
+      const { file, name, ownName, icon, notes, personal, local } = current.workspace;
+      return setView({ kind: "edit-workspace", file, name: ownName ?? name, icon: icon ?? "", notes: notes ?? "", personal, local: Boolean(local) });
     }
     if (input === "e") {
       if (!pipeline) return setView({ kind: "new-pipeline", file: current.workspace.file, workspace: current.workspace.name });
@@ -931,7 +951,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           suggestion={view.suggestion}
           glyphs={glyphs}
           height={bodyHeight}
-          onAnswer={async (chosen) => {
+          onAnswer={async (chosen, agents) => {
             if (chosen === "never") {
               setView({ kind: "browse" });
               await services.declineSetup(view.suggestion.dir).catch(() => undefined);
@@ -945,7 +965,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
             }
             try {
               savedAt.current = Date.now();
-              const file = await services.setUp(view.suggestion, chosen);
+              const file = await services.setUp(view.suggestion, chosen, agents);
               const next = await reload(file);
               const read = next ? ordered(next).find((entry) => entry.workspace.file === file) : undefined;
               setFocus("pipelines");
@@ -1175,7 +1195,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           }}
         />
       ) : view.kind === "processes" ? (
-        <PanesPanel items={paneItems} unfolded={unfoldedPanes} hidden={hiddenPanes} activity={events} history={recent} query={view.query ?? ""} typing={Boolean(view.typing)} runs={runs} containers={containers} active={active} tick={tick} stats={stats} dockerError={dockerError} all={view.all} index={processIndex} log={shownLog} scroll={view.scroll} full={view.full} tab={view.tab} reads={reads} logQuery={view.logQuery} logTyping={view.logTyping} glyphs={glyphs} height={bodyHeight} columns={columns} />
+        <PanesPanel items={paneItems} unfolded={unfoldedPanes} hidden={hiddenPanes} activity={events} history={recent} query={view.query ?? ""} typing={Boolean(view.typing)} runs={runs} containers={containers} active={active} tick={tick} stats={stats} dockerError={dockerError} all={view.all} who={whoLabel} index={processIndex} log={shownLog} scroll={view.scroll} full={view.full} tab={view.tab} reads={reads} logQuery={view.logQuery} logTyping={view.logTyping} glyphs={glyphs} height={bodyHeight} columns={columns} />
       ) : view.kind === "help" ? (
         <HelpPanel glyphs={glyphs} height={bodyHeight} tab={view.back?.kind === "processes" ? "running" : "pipelines"} />
       ) : view.kind === "search" ? (

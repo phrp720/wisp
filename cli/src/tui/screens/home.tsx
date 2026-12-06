@@ -14,7 +14,7 @@ import { shortest } from "../../cli/lib/render.js";
 import { AskHere } from "../components/forms.js";
 import type { Glyphs } from "../terminal/glyphs.js";
 import { type SearchHit, windowed } from "../model.js";
-import { flow, planGraph, stepLines, usedBy } from "../components/steps.js";
+import { flow, flowInputs, planGraph, stepLines, usedBy } from "../components/steps.js";
 import { fitGraph, GraphLine, hasEdges } from "../components/graph.js";
 import { counts, needsTrust, since } from "../state.js";
 import { TONE } from "../terminal/tones.js";
@@ -305,7 +305,7 @@ function PipelineDetails(props: {
 }) {
   const { read, pipeline, state, last, here, glyphs, full, room, reads, runs, containers, scroll, scrollLimit, problems, width } = props;
   const notes = pipeline.notes ? twoLines(pipeline.notes, full ? width : width - 2) : [];
-  const inputNames = (pipeline.inputs ?? []).map((input) => input.name);
+  const inputNames = flowInputs(read, pipeline).map((input) => (input.from ? `${input.name} (for ${input.from})` : input.name));
   const { workspace } = read;
   const nodes = planGraph(read, pipeline, glyphs, { runs, containers, last });
   const plan = full && props.graph ? nodes : [];

@@ -12,6 +12,7 @@ import { listRuns, restartRun, stopRun, tail } from "../core/system/processes.js
 import { containerAction, containerLogs, containerStats, composeContainers, DockerUnavailable } from "../core/system/docker.js";
 import { describe as describeError } from "../core/errors.js";
 import { PROJECT_FILE, checkProject, findProjectFile } from "../core/project/index.js";
+import { writeAgentNotes } from "../core/agents.js";
 import { pipelines as draftPipelines, draftProject, writeProjectDraft } from "../core/init/scaffold.js";
 import { alreadyRunning, downPipeline, inputsFor, planRetry, questionsFor, resolvePipeline, runPlan, switchToWorkspace } from "../core/run/index.js";
 import { forgetHistory, listHistory } from "../core/history.js";
@@ -132,9 +133,11 @@ export function realServices(hooks: { suspend: () => void; resume: () => void })
       if (detected.apps.length === 0 && !detected.compose && detected.checks.length === 0 && !detected.everything) return undefined;
       return setupSuggestion(process.cwd(), draft);
     },
-    async setUp(suggestion, chosen) {
+    async setUp(suggestion, chosen, agents) {
       const draft = await draftProject(suggestion.dir, chosen ? { only: chosen } : {});
-      return writeProjectDraft(draft);
+      const file = await writeProjectDraft(draft);
+      if (agents) await writeAgentNotes(suggestion.dir);
+      return file;
     },
 
     watch(files, onChange) {

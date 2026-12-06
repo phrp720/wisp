@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useKeys } from "../terminal/keys.js";
 import { cleanOutput } from "../../core/text/ansi.js";
+import { startedBy, whoChoices } from "../../core/text/who.js";
 import { allSteps, baseLabel, withWorkspaceNames, type HistoryEntry, type HistoryStep } from "../../core/history.js";
 import { ASK_KEYS, AskHere } from "../components/forms.js";
 import type { Glyphs } from "../terminal/glyphs.js";
@@ -41,7 +42,19 @@ export interface PipelineFilter {
   workspace?: string;
   workspaceName?: string;
   pipeline?: string;
+  who?: string;
+  label?: string;
+  nested?: boolean;
   count: number;
+}
+
+export function fitsFilter(filter: PipelineFilter | undefined, entry: HistoryEntry): boolean {
+  if (filter?.who) return startedBy(filter.who, entry);
+  return !filter?.pipeline || (entry.workspace === filter.workspace && baseLabel(entry.pipeline) === filter.pipeline);
+}
+
+export function shortWhen(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /**
@@ -84,7 +97,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
   const shown = useMemo(
     () =>
       (entries ?? [])
-        .filter((entry) => !filter?.pipeline || (entry.workspace === filter.workspace && baseLabel(entry.pipeline) === filter.pipeline))
+        .filter((entry) => fitsFilter(filter, entry))
         .filter((entry) => matchesAll(query, ...searchText(entry))),
     [entries, filter, query],
   );
@@ -194,12 +207,12 @@ export function HistoryScreen(props: HistoryScreenProps) {
       if (!run || run.running) return;
       return setForget({ ids: [run.id], title: `Delete run #${run.number ?? ""} of ${run.pipeline}?`, detail: "Its steps and what they printed go with it", one: true });
     }
-    const runs = finished((entries ?? []).filter((entry) => !filter?.pipeline || (entry.workspace === filter.workspace && baseLabel(entry.pipeline) === filter.pipeline)));
+    const runs = finished((entries ?? []).filter((entry) => fitsFilter(filter, entry)));
     if (runs.length === 0) return;
     const count = `${runs.length} run${runs.length === 1 ? "" : "s"}`;
     setForget({
       ids: runs.map((entry) => entry.id),
-      title: filter?.pipeline ? `Clear the ${count} of ${filter.pipeline}?` : `Clear all ${count}?`,
+      title: filter?.pipeline ? `Clear the ${count} of ${filter.pipeline}?` : filter?.who ? `Clear the ${count} started by ${filter.label}?` : `Clear all ${count}?`,
       detail: "Their steps and what they printed go with them; runs still going are kept",
       one: false,
     });
@@ -291,7 +304,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
             <Box key={entry.key}>
               <Box flexGrow={1} minWidth={0}>
                 <Text wrap="truncate-end" inverse={selected && focus === "pipelines"} bold={selected}>
-                  {selected ? glyphs.pointer : " "} {clip(entry.pipeline ?? "All pipelines", sideWidth - 8 - String(entry.count).length)}
+                  {selected ? glyphs.pointer : " "} {entry.nested ? "  " : ""}{clip(entry.pipeline ?? entry.label ?? "All pipelines", sideWidth - 8 - (entry.nested ? 2 : 0) - String(entry.count).length)}
                 </Text>
               </Box>
               <Text dimColor>{`  ${entry.count}`}</Text>
@@ -302,7 +315,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
 
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} borderStyle={glyphs.border} borderColor={focus === "runs" ? TONE.accent : "gray"} paddingX={1} overflow="hidden">
         <Text>
-          <Text bold>{filter?.pipeline ?? "All runs"}</Text>
+          <Text bold>{filter?.pipeline ?? (filter?.who ? `Started by ${filter.label}` : "All runs")}</Text>
           <Text dimColor>{`  ${shown.length} run${shown.length === 1 ? "" : "s"}`}</Text>
         </Text>
         {forget && !forget.one ? (
@@ -372,6 +385,7 @@ export function filterLines(filters: PipelineFilter[], filterIndex: number, heig
   items.forEach((entry, position) => {
     const at = offset + position;
     if (entry.pipeline && (at === 0 || filters[at - 1]?.workspace !== entry.workspace)) lines.push({ kind: "heading", key: `h:${entry.key}`, text: (entry.workspaceName ?? "").toUpperCase() });
+    if (entry.who && !filters[at - 1]?.who) lines.push({ kind: "heading", key: `h:${entry.key}`, text: "STARTED BY" });
     lines.push({ kind: "filter", at });
   });
   return lines;
@@ -810,7 +824,7 @@ export function describeHistoryStep(step: HistoryStep): string {
 }
 
 /** The sidebar: every pipeline that has run, grouped by workspace, after "All pipelines". */
-function pipelineFilters(entries: HistoryEntry[]): PipelineFilter[] {
+export function pipelineFilters(entries: HistoryEntry[]): PipelineFilter[] {
   const byKey = new Map<string, PipelineFilter>();
   for (const entry of entries) {
     const pipeline = baseLabel(entry.pipeline);
@@ -820,7 +834,9 @@ function pipelineFilters(entries: HistoryEntry[]): PipelineFilter[] {
     else byKey.set(key, { key, workspace: entry.workspace, workspaceName: entry.workspaceName, pipeline, count: 1 });
   }
   const pipelines = [...byKey.values()].sort((left, right) => (left.workspaceName ?? "").localeCompare(right.workspaceName ?? "") || (left.pipeline ?? "").localeCompare(right.pipeline ?? ""));
-  return [{ key: "all", count: entries.length }, ...pipelines];
+  const choices = whoChoices(entries, shortWhen);
+  const people = choices.length > 2 ? choices.slice(1).map((choice): PipelineFilter => ({ key: `who:${choice.value}`, who: choice.value, label: choice.label, count: choice.count, ...(choice.nested ? { nested: true } : {}) })) : [];
+  return [{ key: "all", count: entries.length }, ...pipelines, ...people];
 }
 
 function totalMs(entry: HistoryEntry): number {

@@ -7,7 +7,7 @@ import { tildify } from "../../core/paths.js";
 import type { RunStatus } from "../../core/system/processes.js";
 import { allSteps, type HistoryEntry, type HistoryStep } from "../../core/history.js";
 import { composeTarget, stagesOfTargets, stepTargets } from "../../core/run/index.js";
-import type { Pipeline, SwitchTarget, WorkspaceRead } from "../../core/types.js";
+import type { InputSpec, Pipeline, SwitchTarget, WorkspaceRead } from "../../core/types.js";
 import type { GraphNode } from "./graph.js";
 import type { Glyphs } from "../terminal/glyphs.js";
 import { TONE } from "../terminal/tones.js";
@@ -37,6 +37,18 @@ export function flow(read: WorkspaceRead, pipeline: Pipeline, seen = new Set<str
   }
   order.push(pipeline.label);
   return order;
+}
+
+export function flowInputs(read: WorkspaceRead, pipeline: Pipeline): (InputSpec & { from?: string })[] {
+  const found: (InputSpec & { from?: string })[] = [];
+  for (const name of [pipeline.label, ...flow(read, pipeline).filter((label) => label !== pipeline.label)]) {
+    const owner = name === pipeline.label ? pipeline : findPipeline(read, name);
+    for (const input of owner?.inputs ?? []) {
+      if (found.some((known) => known.name === input.name)) continue;
+      found.push({ ...input, ...(owner && owner !== pipeline ? { from: owner.label } : {}) });
+    }
+  }
+  return found;
 }
 
 /** Every step, numbered by when it can start, each pipeline it runs opened up beneath it. */

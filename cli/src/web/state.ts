@@ -17,7 +17,7 @@ import { changesSinceTrust, trustProject } from "../core/trust.js";
 import { groupPanes, groupTally, paneKey, treeGuides } from "../tui/screens/panes.js";
 import { type PaneItem, visibleRuns } from "../tui/state.js";
 import { glyphs } from "../tui/terminal/glyphs.js";
-import { flow, planGraph, shownTargets } from "../tui/components/steps.js";
+import { flow, flowInputs, planGraph, shownTargets } from "../tui/components/steps.js";
 import { runSteps } from "../tui/screens/history.js";
 import type { GraphNode as TuiNode } from "../tui/components/graph.js";
 import { VERSION } from "../cli/version.js";
@@ -40,6 +40,7 @@ export interface WebState {
   run(request: RunRequest): Promise<RunAnswer>;
   stopPipeline(file: string, pipeline: string, deps: boolean): Promise<ActionAnswer>;
   process(id: string, action: "stop" | "restart"): Promise<ActionAnswer>;
+  stopRuns(ids: string[]): Promise<ActionAnswer>;
   container(name: string, action: "stop" | "start" | "restart"): Promise<ActionAnswer>;
   cancel(history: string): Promise<ActionAnswer>;
   graph(history: string): Promise<GraphNode[]>;
@@ -254,6 +255,14 @@ export function webState(options: { cwd?: string; allowTrust?: boolean; openFold
       const torn = result.teardown ? `, teardown ${result.teardown.ok ? "done" : "failed"}` : "";
       return { ok: true, message: `${pipeline}${deps ? " and what it needed" : ""}: stopped ${result.stopped.length}${torn}` };
     },
+    async stopRuns(ids) {
+      const wanted = new Set(ids);
+      const runs = (await listRuns()).filter((run) => run.alive && wanted.has(run.id));
+      const stopped = runs.filter((run) => stopRun(run));
+      if (runs.length === 0) return { ok: true, message: "Nothing of it was running" };
+      return { ok: true, message: stopped.length === 1 ? `Stopped ${(stopped[0] as RunStatus).label}` : `Stopped ${stopped.length} commands` };
+    },
+
     async process(id, action) {
       const run = (await listRuns()).find((candidate) => candidate.id === id);
       if (!run) return { ok: false, code: "NOT_FOUND", message: "That command isn't running any more" };
@@ -433,6 +442,8 @@ function workspaceInfo(read: WorkspaceRead, runs: RunStatus[], containers: Conta
   return {
     file: workspace.file,
     name: workspace.name,
+    ...(workspace.ownName ? { ownName: workspace.ownName } : {}),
+    ...(workspace.worktree ? { worktree: { branch: workspace.worktree.branch, main: workspace.worktree.main } } : {}),
     ...(workspace.icon ? { icon: workspace.icon } : {}),
     ...(workspace.notes ? { notes: workspace.notes } : {}),
     personal: workspace.personal,
@@ -449,6 +460,9 @@ function workspaceInfo(read: WorkspaceRead, runs: RunStatus[], containers: Conta
         needsAll: flow(read, pipeline).filter((name) => name !== pipeline.label),
         status: statusOf(pipelineStatus(workspace, pipeline, runs, containers)),
         waitingForTrust: waitingForTrust(read, pipeline.label).length,
+        ...(flowInputs(read, pipeline).length > 0
+          ? { inputs: flowInputs(read, pipeline).map((input) => ({ name: input.name, ask: input.ask, ...(input.choices ? { choices: input.choices } : {}), ...(input.default !== undefined ? { default: input.default } : {}), ...(input.from ? { from: input.from } : {}) })) }
+          : {}),
         ...(last
           ? {
               lastRun: {
@@ -512,6 +526,7 @@ function row(items: PaneItem[], item: PaneItem, at: number, history: HistoryEntr
         ...(item.group.pipeline ? { pipeline: item.group.pipeline } : {}),
         ...(item.group.number ? { number: item.group.number } : {}),
         ...(item.group.agent ? { agent: item.group.agent } : {}),
+        ...(item.group.session ? { session: item.group.session } : {}),
         ...(groupRun(item.group, history) ? { history: groupRun(item.group, history) as string } : {}),
         tally: groupTally(items, item.group.key),
       },
@@ -540,6 +555,7 @@ function row(items: PaneItem[], item: PaneItem, at: number, history: HistoryEntr
         ...(run.exitCode !== undefined ? { exitCode: run.exitCode } : {}),
         startedAt: run.startedAt,
         ...(run.agent ? { agent: run.agent } : {}),
+        ...(run.session ? { session: run.session } : {}),
         where: run.kind === "window" ? (run.where ?? "a window") : "background",
         ...(run.pipeline ? { pipeline: run.pipeline } : {}),
         workspaceName: run.workspaceName,
@@ -585,6 +601,7 @@ function historyRun(entry: HistoryEntry): HistoryRun {
     finishedAt: entry.finishedAt,
     ...(entry.trigger ? { trigger: entry.trigger } : {}),
     ...(entry.agent ? { agent: entry.agent } : {}),
+    ...(entry.session ? { session: entry.session } : {}),
     ...(entry.git ? { git: { branch: entry.git.branch, commit: entry.git.commit, ...(entry.git.subject ? { subject: entry.git.subject } : {}) } } : {}),
     ...(entry.inputs ? { inputs: entry.inputs } : {}),
     steps: allSteps(entry).map(

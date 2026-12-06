@@ -14,7 +14,7 @@ import { currentOS, stateDir, withLock } from "../paths.js";
 import { newRunId, pidFileFor, recordWindowRun, runningFor, startRun, composeMarker, markStopped, stopHung, trimLog } from "../system/processes.js";
 import { restartLoop, shellInvocation, windowInvocation } from "../system/shell.js";
 import type { Invocation, SwitchTarget, TargetResult } from "../types.js";
-import { type Context, platformOf, stoppedContainer } from "./context.js";
+import { type Context, platformOf, stoppedContainer, worktreeClash } from "./context.js";
 import type { PlannedStep } from "./plan.js";
 
 /** Where a command will run — a terminal by name, tmux, the background — before running it. */
@@ -113,6 +113,8 @@ export async function runCommand(step: PlannedStep, index: number, context: Cont
   if (route.kind !== "inline") {
     const running = await runningFor(workspace.file, target.id);
     if (running) return { ...target, ok: true, run: running.id, note: `already running (${running.id})` };
+    const clash = await worktreeClash(workspace, target.id, context.waits ?? []);
+    if (clash) return { ...target, ok: false, error: clash };
   }
 
   const request = {
@@ -132,6 +134,7 @@ export async function runCommand(step: PlannedStep, index: number, context: Cont
     pipeline: step.pipeline,
     ...(context.historyId ? { historyId: context.historyId } : {}),
     ...(context.options.agent ? { agent: context.options.agent } : {}),
+    ...(context.options.session ? { session: context.options.session } : {}),
   };
 
   if (route.kind === "inline") {

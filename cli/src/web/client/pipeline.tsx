@@ -144,6 +144,34 @@ export function PipelinePage({
             {picked ? <StepFacts node={picked} close={() => setPicked(undefined)} /> : null}
           </section>
 
+          {pipeline.inputs && pipeline.inputs.length > 0 ? (
+            <section className="block">
+              <div className="section-title">Inputs</div>
+              <div className="input-list">
+                {pipeline.inputs.map((input) => (
+                  <div key={input.name} className="input-row">
+                    <span className="mono input-name">{input.name}</span>
+                    <span className="input-ask" title={input.ask}>
+                      {input.ask}
+                      {input.from ? <span className="dimmed"> · for {input.from}</span> : null}
+                    </span>
+                    <span className="input-values">
+                      {input.choices
+                        ? input.choices.map((choice) => (
+                            <span key={choice} className={`input-choice ${choice === input.default ? "on" : ""}`} title={choice === input.default ? "the default" : undefined}>
+                              {choice}
+                            </span>
+                          ))
+                        : input.default !== undefined
+                          ? <span className="dimmed">{input.default === "" ? "empty by default" : `default ${input.default}`}</span>
+                          : <span className="dimmed">asked every time</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {dry ? (
             <section className="block">
               <div className="section-head">

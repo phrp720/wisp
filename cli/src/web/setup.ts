@@ -9,6 +9,7 @@ import { expandHome, tildify } from "../core/paths.js";
 import { findProjectFile, PROJECT_FILE } from "../core/project/index.js";
 import { setupSuggestion } from "../tui/services.js";
 import { setWorkspaceDetails } from "../core/edit.js";
+import { writeAgentNotes } from "../core/agents.js";
 import type { SetupDraft } from "./protocol.js";
 
 export async function setupDraft(typed: string): Promise<SetupDraft> {
@@ -32,7 +33,7 @@ export async function setupDraft(typed: string): Promise<SetupDraft> {
   };
 }
 
-export async function initFolder(change: { dir: string; name: string; only: string[]; icon?: string; notes?: string }): Promise<string> {
+export async function initFolder(change: { dir: string; name: string; only: string[]; icon?: string; notes?: string; agents?: boolean }): Promise<string> {
   const checked = await setupDraft(change.dir);
   if (!checked.ok) throw new WispError(checked.message, "INVALID_INPUT");
   const dir = checked.dir;
@@ -41,6 +42,7 @@ export async function initFolder(change: { dir: string; name: string; only: stri
   const file = await writeProjectDraft(draft);
   if (change.icon?.trim() || change.notes?.trim()) await setWorkspaceDetails(file, { name: name || checked.name, icon: change.icon ?? "", notes: change.notes ?? "" });
   await recordProject(file).catch(() => undefined);
+  if (change.agents) await writeAgentNotes(dir);
   return file;
 }
 

@@ -73,7 +73,7 @@ export interface Services {
   /** Never offer to set this folder up again. */
   declineSetup(dir: string): Promise<void>;
   /** Write the suggested file. Returns its path. */
-  setUp(suggestion: SetupSuggestion, chosen?: string[]): Promise<string>;
+  setUp(suggestion: SetupSuggestion, chosen?: string[], agents?: boolean): Promise<string>;
 
   /** Call `onChange` when one of these workspace files changes on disk. */
   watch(files: string[], onChange: (file: string) => void): () => void;
