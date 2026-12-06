@@ -5,7 +5,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { WispError } from "../../core/errors.js";
 import { forgetHistory, getHistory, listHistory, withWorkspaceNames, type HistoryEntry } from "../../core/history.js";
 import { tildify } from "../../core/paths.js";
-import { agentName } from "../../core/system/agent.js";
+import { agentFields } from "../../core/system/agent.js";
 import { downPipeline, inputsFor, keepsRunning, matchPipeline, questionsFor, resolvePipeline, switchToWorkspace } from "../../core/run/index.js";
 import type { Pipeline, WorkspaceRead } from "../../core/types.js";
 import { ago, bold, cyan, dim, green, kindLabel, plural, red, title, yellow } from "../lib/format.js";
@@ -86,7 +86,7 @@ export const restart: CommandDef<{ deps?: boolean; yes?: boolean; input?: string
     if (stopped.stopped.length > 0) await new Promise((done) => setTimeout(done, 500));
 
     console.log(`${green("running")} ${title(read.workspace)} ${dim("·")} ${bold(pipeline.label)}`);
-    const result = await switchToWorkspace(read.workspace, { pipeline: pipeline.id, inputs, ...(agentName() ? { agent: agentName() } : {}), echo: true, watched: process.stdout.isTTY === true || process.stderr.isTTY === true, onResult: (step) => console.log(resultLine(step)) });
+    const result = await switchToWorkspace(read.workspace, { pipeline: pipeline.id, inputs, ...agentFields(), echo: true, watched: process.stdout.isTTY === true || process.stderr.isTTY === true, onResult: (step) => console.log(resultLine(step)) });
     if (!result.ok) process.exitCode = 1;
   },
 };

@@ -6,8 +6,20 @@ import type { Api } from "./api.js";
 import type { Controls } from "./App.js";
 import { duration, tildify, upFor, when } from "./format.js";
 import { collapseRun, Graph, runKeys, useExpanded } from "./graph.js";
-import { Icon, type Status, StatusIcon } from "./icons.js";
+import { agentIcon, Icon, type Status, StatusIcon } from "./icons.js";
 import { Empty, RevealButton } from "./ui.js";
+import { type Starter, startedBy, WhoPicker, whoChoices } from "./who.js";
+
+export function starters(rows: RunningRow[]): Starter[] {
+  let owner: Starter = {};
+  return rows.map((row) => {
+    if (row.kind === "group") {
+      owner = { agent: row.agent, session: row.session };
+      return owner;
+    }
+    return row.kind === "process" ? { agent: row.agent, session: row.session, startedAt: row.startedAt } : owner;
+  });
+}
 
 export function childrenOf(rows: RunningRow[], at: number): number {
   const depth = rows[at]?.depth ?? 0;
@@ -42,15 +54,17 @@ export function guideCells(guides: string): GuideCell[] {
   return cells;
 }
 
-export function RunningView({ snapshot, api, controls, showStopped, setShowStopped }: { snapshot: Snapshot; api: Api; controls: Controls; showStopped: boolean; setShowStopped: (on: boolean) => void }) {
+export function RunningView({ snapshot, api, controls, showStopped, setShowStopped, who, setWho }: { snapshot: Snapshot; api: Api; controls: Controls; showStopped: boolean; setShowStopped: (on: boolean) => void; who: string; setWho: (who: string) => void }) {
   const rows = snapshot.running;
+  const owners = useMemo(() => starters(rows), [rows]);
+  const choices = useMemo(() => whoChoices(rows.flatMap((row, at) => (row.kind === "process" ? [owners[at] as Starter] : []))), [rows, owners]);
   const [selected, setSelected] = useState<string | undefined>();
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return rows;
+    if (words.length === 0 && !who) return rows;
     const text = (row: RunningRow) =>
       (row.kind === "group" ? [row.title, row.workspaceName, row.agent] : row.kind === "process" ? [row.label, row.command, row.agent] : row.kind === "container" ? [row.service, row.name, row.image] : [row.label])
         .filter(Boolean)
@@ -58,7 +72,7 @@ export function RunningView({ snapshot, api, controls, showStopped, setShowStopp
         .toLowerCase();
     const keep = new Set<number>();
     rows.forEach((row, at) => {
-      if (!words.every((word) => text(row).includes(word))) return;
+      if (!words.every((word) => text(row).includes(word)) || !startedBy(who, owners[at] as Starter)) return;
       keep.add(at);
       let depth = row.depth;
       for (let above = at - 1; above >= 0 && depth > 0; above -= 1) {
@@ -67,10 +81,11 @@ export function RunningView({ snapshot, api, controls, showStopped, setShowStopp
           depth = (rows[above] as RunningRow).depth;
         }
       }
-      if (row.kind === "group") for (let below = 1; below <= childrenOf(rows, at); below += 1) keep.add(at + below);
+      if (row.kind === "group") for (let below = 1; below <= childrenOf(rows, at); below += 1) if (rows[at + below]?.kind !== "process" || startedBy(who, owners[at + below] as Starter)) keep.add(at + below);
     });
     return rows.filter((_row, at) => keep.has(at));
-  }, [rows, query]);
+  }, [rows, query, who, owners]);
+  const theirs = who && who !== "you" ? filtered.filter((row): row is Extract<RunningRow, { kind: "process" }> => row.kind === "process" && row.alive && startedBy(who, row)) : [];
 
   const { shown, hidden } = useMemo(() => foldRows(filtered, query ? new Set() : folded), [filtered, folded, query]);
   const current = rows.find((row) => row.key === selected) ?? shown.find(({ row }) => row.kind === "process" || row.kind === "container")?.row ?? shown[0]?.row;
@@ -126,10 +141,17 @@ export function RunningView({ snapshot, api, controls, showStopped, setShowStopp
             <Icon name="search" size={14} />
             <input autoComplete="off" data-1p-ignore placeholder="Filter" value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
+          <WhoPicker choices={choices} value={who} change={setWho} />
           <label className="check side-check" title="o">
             <input type="checkbox" checked={showStopped} onChange={(event) => setShowStopped(event.target.checked)} />
             Show stopped
           </label>
+          {theirs.length > 0 ? (
+            <button className="button small-button" title="Stop every command it started that is still running" onClick={() => controls.act({ kind: "stop-runs", ids: theirs.map((row) => row.id) })}>
+              <Icon name="stop" size={14} />
+              Stop all {theirs.length}
+            </button>
+          ) : null}
         </div>
         <div className="side-list">
         {shown.map(({ row }) => {
@@ -168,9 +190,15 @@ export function RunningView({ snapshot, api, controls, showStopped, setShowStopp
           );
         })}
           {shown.length === 0 ? (
-            <Empty compact icon="search" title="Nothing matches" text={query ? `Nothing running matches "${query}".` : "Nothing stopped is left to show."}>
-              {query ? (
-                <button className="button" onClick={() => setQuery("")}>
+            <Empty compact icon="search" title="Nothing matches" text={query ? `Nothing running matches "${query}".` : who ? "Nothing they started is running." : "Nothing stopped is left to show."}>
+              {query || who ? (
+                <button
+                  className="button"
+                  onClick={() => {
+                    setQuery("");
+                    setWho("");
+                  }}
+                >
                   Clear the filter
                 </button>
               ) : null}
@@ -198,7 +226,7 @@ function Dot({ row }: { row: RunningRow }) {
 }
 
 function RowIcon({ row }: { row: RunningRow }) {
-  if (row.kind === "group") return <Icon name="pipeline" className="secondary" />;
+  if (row.kind === "group") return <Icon name={row.agent && !row.pipeline ? agentIcon(row.agent) : "pipeline"} className="secondary" />;
   if (row.kind === "step") return row.isPipeline ? <Icon name="pipeline" className="secondary" /> : <StatusIcon status={row.state as Status} />;
   return <Dot row={row} />;
 }
@@ -209,9 +237,9 @@ function RowLabel({ row }: { row: RunningRow }) {
       <span className="grow">
         {row.title}
         {row.number ? <span className="dimmed"> #{row.number}</span> : null}
-        {row.agent ? (
+        {row.agent && row.pipeline ? (
           <span className="tag agent-tag">
-            <Icon name="agent" size={12} />
+            <Icon name={agentIcon(row.agent)} size={12} />
             {row.agent}
           </span>
         ) : null}

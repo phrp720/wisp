@@ -27,6 +27,7 @@ beforeEach(async () => {
         { label: "Stack", steps: [{ pipeline: "Server", label: "backend" }] },
         { label: "Flaky", steps: [{ run: "true", label: "first", finishes: true }, { run: "test -f \"$WISP_HOME/ready\"", label: "second", finishes: true, after: "first" }] },
         { label: "Deploy", confirm: "Ship it?", inputs: { env: { ask: "Where to?", choices: ["staging", "production"], default: "staging" } }, steps: [{ run: "echo {{env}}", label: "ship", finishes: true }] },
+        { label: "Release", steps: [{ pipeline: "Deploy" }] },
       ],
     }),
   );
@@ -57,6 +58,13 @@ describe("what the web page is shown", () => {
     expect(all).toMatchObject({ slug: "all", needs: ["Lint"], needsAll: ["Lint"], waitingForTrust: 0 });
     expect(checks?.pipelines.find((pipeline) => pipeline.label === "Stack")?.needsAll).toEqual(["Server"]);
     expect(all?.graph.map((node) => node.label)).toEqual(["⚡ Lint", "test"]);
+  });
+
+  it("lists what a pipeline asks for each run, those of the pipelines it needs too, and nothing for one that asks nothing", async () => {
+    const checks = (await webState({ cwd: dir }).snapshot()).workspaces.find((workspace) => workspace.name === "Checks");
+    expect(checks?.pipelines.find((pipeline) => pipeline.label === "Deploy")?.inputs).toEqual([{ name: "env", ask: "Where to?", choices: ["staging", "production"], default: "staging" }]);
+    expect(checks?.pipelines.find((pipeline) => pipeline.label === "Release")?.inputs).toEqual([{ name: "env", ask: "Where to?", choices: ["staging", "production"], default: "staging", from: "Deploy" }]);
+    expect(checks?.pipelines.find((pipeline) => pipeline.label === "Lint")).not.toHaveProperty("inputs");
   });
 });
 

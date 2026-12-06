@@ -7,8 +7,10 @@ import { readPlace, writePlace } from "../../../src/web/client/route.js";
 import { matchChoices } from "../../../src/web/client/ui.js";
 import { runCommand } from "../../../src/web/client/format.js";
 import { filterWorkspaces, searchPalette } from "../../../src/web/client/palette.js";
-import { groupRuns, kindOf } from "../../../src/web/client/history.js";
-import { actionsFor, childrenOf, foldRows, guideCells } from "../../../src/web/client/running.js";
+import { groupRuns, kindOf, sessionGroups } from "../../../src/web/client/history.js";
+import { startedBy, whoChoices } from "../../../src/web/client/who.js";
+import { agentIcon } from "../../../src/web/client/icons.js";
+import { actionsFor, childrenOf, foldRows, guideCells, starters } from "../../../src/web/client/running.js";
 import { stopPlan } from "../../../src/web/client/stopping.js";
 import type { PipelineInfo, RunningRow, WorkspaceInfo } from "../../../src/web/protocol.js";
 
@@ -302,5 +304,61 @@ describe("finding a pipeline to run", () => {
     expect(filterWorkspaces(workspaces, "").map((workspace) => workspace.name)).toEqual(["Flower Testbed", "Acme", "Homelab"]);
     expect(filterWorkspaces(workspaces, "acme").map((workspace) => workspace.name)).toEqual(["Acme"]);
     expect(filterWorkspaces(workspaces, "media").map((workspace) => workspace.name)).toEqual(["Homelab"]);
+  });
+});
+
+describe("who started what", () => {
+  const items = [
+    { startedAt: "2026-12-06T10:00:00Z" },
+    { agent: "Claude Code", session: "a", startedAt: "2026-12-06T14:02:00Z" },
+    { agent: "Claude Code", session: "a", startedAt: "2026-12-06T14:10:00Z" },
+    { agent: "Claude Code", session: "b", startedAt: "2026-12-06T11:30:00Z" },
+    { agent: "Codex" },
+  ];
+
+  it("offers everyone, you, each agent and its sessions, newest session first, with how many each", () => {
+    expect(whoChoices(items, (iso) => iso.slice(11, 16))).toEqual([
+      { value: "", label: "Everyone", count: 5 },
+      { value: "you", label: "You", count: 1 },
+      { value: "agent:Claude Code", label: "Claude Code", count: 3 },
+      { value: "session:a", label: "Session from 14:02", count: 2, nested: true },
+      { value: "session:b", label: "Session from 11:30", count: 1, nested: true },
+      { value: "agent:Codex", label: "Codex", count: 1 },
+    ]);
+  });
+
+  it("keeps what the choice means, and everything for everyone", () => {
+    expect(items.filter((item) => startedBy("", item))).toHaveLength(5);
+    expect(items.filter((item) => startedBy("you", item))).toHaveLength(1);
+    expect(items.filter((item) => startedBy("agent:Claude Code", item))).toHaveLength(3);
+    expect(items.filter((item) => startedBy("session:a", item))).toHaveLength(2);
+  });
+
+  it("groups History by session, newest first, saying what each did", () => {
+    const run = (id: string, startedAt: string, extra: Record<string, unknown> = {}) => ({ id, workspace: "/w", workspaceName: "W", pipeline: "P", ok: true, startedAt, finishedAt: startedAt, steps: [], ...extra });
+    const groups = sessionGroups(
+      [run("1", "2026-12-06T14:10:00Z", { agent: "Claude Code", session: "a" }), run("2", "2026-12-06T14:02:00Z", { agent: "Claude Code", session: "a", ok: false }), run("3", "2026-12-06T09:00:00Z")],
+      (iso) => iso.slice(11, 16),
+    );
+    expect(groups.map((group) => [group.title, group.sub])).toEqual([
+      ["Claude Code session", "from 14:02 · 2 runs, 1 failed"],
+      ["You", "1 run"],
+    ]);
+  });
+
+  it("counts a pipeline's containers and steps as started by whoever ran the pipeline, and a command by itself", () => {
+    const row = (kind: string, extra: Record<string, unknown> = {}) => ({ key: kind, guides: "", depth: kind === "group" ? 0 : 1, kind, ...extra }) as never;
+    const owners = starters([row("group", { agent: "Claude Code", session: "a" }), row("container"), row("process", { startedAt: "x" }), row("group"), row("step")]);
+    expect(owners.map((owner) => owner.session ?? owner.agent ?? "you")).toEqual(["a", "a", "you", "you", "you"]);
+  });
+
+  it("picks the agent's own mark, and a spark for one it doesn't know", () => {
+    expect(["Claude Code", "Gemini CLI", "Codex", "GitHub Copilot", "Aider", undefined].map(agentIcon)).toEqual(["claude", "gemini", "openai", "copilot", "agent", "agent"]);
+  });
+
+  it("keeps the choice in the address of Running and History only", () => {
+    expect(readPlace(writePlace({ tab: "history", run: "abc", who: "session:a" }))).toEqual({ tab: "history", run: "abc", who: "session:a" });
+    expect(readPlace(writePlace({ tab: "running", who: "you" }))).toEqual({ tab: "running", who: "you" });
+    expect(readPlace("#pipelines?who=you")).toEqual({ tab: "pipelines" });
   });
 });

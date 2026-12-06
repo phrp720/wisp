@@ -51,6 +51,7 @@ export interface HistoryEntry {
   /** What started it: "tui", "cli", "hook", "retry" — the "triggered by" of a CI run. */
   trigger?: string;
   agent?: string;
+  session?: string;
   inputs?: Record<string, string>;
   /** The code it ran against, when the project is a git repository. */
   git?: { branch: string; commit: string; subject?: string };

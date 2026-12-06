@@ -25,7 +25,7 @@ export async function webPage() {
   const script = bundle.outputFiles[0].text.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
   const style = (await readFile(join(root, "src", "web", "client", "style.css"), "utf8")).replace(/<\/(style)/gi, "<\\/$1");
   const logo = `data:image/svg+xml;base64,${(await readFile(join(root, "src", "web", "client", "logo.svg"))).toString("base64")}`;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wisp</title><link rel="icon" type="image/svg+xml" href="${logo}"><style>${style}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
+  const html = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wisp</title><link rel="icon" type="image/svg+xml" href="${logo}"><style>${style}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
   return `export const PAGE = ${JSON.stringify(html)};\n`;
 }
 

@@ -21,6 +21,7 @@ function fake(): WebState & { calls: unknown[] } {
     run: async (runRequest) => (calls.push(["run", runRequest]), { ok: true }),
     stopPipeline: async (...args) => (calls.push(["stop", ...args]), { ok: true, message: "stopped" }),
     process: async (...args) => (calls.push(["process", ...args]), { ok: true }),
+    stopRuns: async (...args) => (calls.push(["stopRuns", ...args]), { ok: true }),
     container: async (...args) => (calls.push(["container", ...args]), { ok: true }),
     cancel: async (...args) => (calls.push(["cancel", ...args]), { ok: true }),
     graph: async () => [{ label: "build", ok: true, after: [] }],

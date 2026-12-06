@@ -2,7 +2,11 @@ import { getPlatform, type Platform } from "../../platform/index.js";
 import { composeContainers, dockerState, type Container, type DockerState } from "../system/docker.js";
 import type { Environment } from "../system/environment.js";
 import { listRuns, composeMarker, containerMarker, stoppedOnPurpose } from "../system/processes.js";
-import type { OpenWithDefaults, SwitchOptions } from "../types.js";
+import { dirname } from "node:path";
+
+import { worktreeOf } from "../system/git.js";
+import { listening, localPort } from "../system/wait.js";
+import type { OpenWithDefaults, SwitchOptions, WaitSpec, Workspace } from "../types.js";
 
 /** What running needs from the outside world, overridable so tests need none of it. */
 export interface RunDeps {
@@ -31,6 +35,23 @@ export interface Context {
   since: number;
   /** The compose files this run started, whose containers a wait may depend on. */
   composeFiles: Set<string>;
+  /** What the plan waits for, by workspace file: a port another worktree holds would make them pass at once. */
+  waits?: { file: string; wait: WaitSpec }[];
+}
+
+export async function worktreeClash(workspace: Workspace, asset: string, waits: { file: string; wait: WaitSpec }[]): Promise<string | undefined> {
+  const mine = workspace.worktree;
+  if (!mine) return undefined;
+  const ports = waits.filter((entry) => entry.file === workspace.file).flatMap((entry) => localPort(entry.wait) ?? []);
+  if (ports.length === 0) return undefined;
+  const others = (await listRuns()).filter((run) => run.alive && run.asset === asset && run.workspace !== workspace.file);
+  for (const other of others) {
+    if ((await worktreeOf(dirname(other.workspace)))?.repo !== mine.repo) continue;
+    for (const { host, port } of ports) {
+      if (await listening(host, port)) return `port ${port} is already taken by ${other.label} in ${other.workspaceName}, another worktree of this repository: stop it (\`wisp stop ${other.id}\`), or give this worktree its own port in .wisp.local.json`;
+    }
+  }
+  return undefined;
 }
 
 /**

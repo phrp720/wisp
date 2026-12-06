@@ -107,8 +107,14 @@ export function TrustPanel({ read, then, glyphs, height, loadChanges, onAnswer }
  * Every suggested pipeline is a box to tick, all ticked to start: keep what you want, untick the
  * rest. A kept pipeline that needed an unticked one simply stops asking for it.
  */
-export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestion: SetupSuggestion; glyphs: Glyphs; height: number; onAnswer: (chosen: string[] | undefined | "never") => void }) {
+export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestion: SetupSuggestion; glyphs: Glyphs; height: number; onAnswer: (chosen: string[] | undefined | "never", agents?: boolean) => void }) {
   const [index, setIndexState] = useState(0);
+  const [agents, setAgentsState] = useState(false);
+  const agentsRef = useRef(false);
+  const flipAgents = () => {
+    agentsRef.current = !agentsRef.current;
+    setAgentsState(agentsRef.current);
+  };
   const indexRef = useRef(0);
   const [ticked, setTickedState] = useState<Set<string>>(() => new Set(suggestion.pipelines.map((pipeline) => pipeline.label)));
   const tickedRef = useRef(ticked);
@@ -128,7 +134,7 @@ export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestio
   const answer = (chosen: string[] | undefined | "never") => {
     if (answered.current) return;
     answered.current = true;
-    setTimeout(() => onAnswer(chosen), 0);
+    setTimeout(() => onAnswer(chosen, agentsRef.current), 0);
   };
 
   useKeys((input, key) => {
@@ -142,6 +148,7 @@ export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestio
       if (pipeline) toggle(pipeline.label);
       return;
     }
+    if (input === "t") return flipAgents();
     if (input === "a") {
       const all = tickedRef.current.size === suggestion.pipelines.length;
       const next = new Set(all ? [] : suggestion.pipelines.map((pipeline) => pipeline.label));
@@ -159,8 +166,10 @@ export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestio
   const button = useRef<DOMElement>(null);
   const later = useRef<DOMElement>(null);
   const never = useRef<DOMElement>(null);
+  const agentsRow = useRef<DOMElement>(null);
   useMouse((event, at) => {
     if (event.kind !== "click" || answered.current) return false;
+    if (at(agentsRow.current)) return flipAgents(), true;
     if (at(button.current)) {
       const chosen = suggestion.pipelines.map((pipeline) => pipeline.label).filter((label) => tickedRef.current.has(label));
       if (chosen.length > 0) answer(chosen);
@@ -202,6 +211,15 @@ export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestio
           </Box>
         );
       })}
+      <Text> </Text>
+      <Box ref={agentsRow}>
+        <Text wrap="truncate-end">
+          <Text>{"  "}</Text>
+          <Text color={agents ? TONE.accent : undefined} dimColor={!agents}>{agents ? "[✓] " : "[ ] "}</Text>
+          <Text dimColor={!agents}>Tell agents to run their commands through Wisp</Text>
+          <Text dimColor>{" (a section in AGENTS.md)"}</Text>
+        </Text>
+      </Box>
       <Box flexGrow={1} />
       <Text dimColor>It's saved as .wisp.json in this folder, and you can change all of it afterwards with e.</Text>
       <Box>
@@ -215,7 +233,7 @@ export function SetupPanel({ suggestion, glyphs, height, onAnswer }: { suggestio
           <Text dimColor>{" [ Don't ask again ] "}</Text>
         </Box>
       </Box>
-      <Text dimColor>{"space tick · a all/none · ⏎ set up · n not now · N don't ask again"}</Text>
+      <Text dimColor>{"space tick · a all/none · t tell agents · ⏎ set up · n not now · N don't ask again"}</Text>
     </Box>
   );
 }

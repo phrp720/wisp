@@ -28,6 +28,7 @@ export type View =
       kind: "processes";
       index: number;
       all: boolean;
+      who?: string;
       /** Lines scrolled back from the end of the pane; 0 follows it as it grows. */
       scroll: number;
       /** The pane fills the screen, without the list. */
@@ -161,6 +162,7 @@ export interface PaneGroup {
   /** The run its pipeline comes from, as History numbers it: kept here, so a filter that hides the steps keeps it. */
   number?: number;
   agent?: string;
+  session?: string;
 }
 
 export const KIND: Record<StepKind, string> = {

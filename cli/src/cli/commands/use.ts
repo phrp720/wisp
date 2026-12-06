@@ -14,7 +14,7 @@ import { trustProject } from "../../core/trust.js";
 import { waitingForTrust } from "../../core/waiting.js";
 import { slugify, pipelineSlug } from "../../core/workspaces.js";
 import { Prompter } from "../lib/prompt.js";
-import { agentName } from "../../core/system/agent.js";
+import { agentFields } from "../../core/system/agent.js";
 
 export interface UseOptions {
   dryRun?: boolean;
@@ -170,7 +170,7 @@ export const use: CommandDef<UseOptions> = {
     const runOptions: SwitchOptions = {
       // A git hook says so in its environment; anything else typed this.
       trigger: process.env["WISP_TRIGGER"] ?? "cli",
-      ...(agentName() ? { agent: agentName() } : {}),
+      ...agentFields(),
       dryRun: options.dryRun ?? false,
       inputs,
       watched: json || process.stdout.isTTY === true || process.stderr.isTTY === true,

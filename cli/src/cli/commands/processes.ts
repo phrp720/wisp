@@ -15,6 +15,7 @@ import {
   type RunStatus,
 } from "../../core/system/processes.js";
 import { ago, bold, dim, green, plural, red, yellow } from "../lib/format.js";
+import { agentSession } from "../../core/system/agent.js";
 import { emitJson } from "../lib/context.js";
 import type { CommandDef } from "../lib/define.js";
 
@@ -159,27 +160,40 @@ function pattern(source: string): RegExp {
   }
 }
 
-export const stop: CommandDef<{ all?: boolean }> = {
+export const stop: CommandDef<{ all?: boolean; session?: string | boolean; json?: boolean }> = {
   name: "stop",
   summary: "Stop a background command, and everything it started",
   args: [["[run]", "its id or name"]],
-  options: [["-a, --all", "stop every one that is running"]],
-  examples: ["wisp stop dev", "wisp stop --all"],
+  options: [
+    ["-a, --all", "stop every one that is running"],
+    ["--session [id]", "stop everything an agent session started; without an id, the session running this"],
+    ["--json", "print { stopped, alreadyStopped } as JSON"],
+  ],
+  examples: ["wisp stop dev", "wisp stop --all", "wisp stop --session    # an agent, cleaning up after itself"],
 
   async run([query], options) {
     const running = (await listRuns()).filter((run) => run.alive);
-    const targets = options.all ? running : [pick(query, running)];
+    const targets = options.session !== undefined ? running.filter((run) => run.session && run.session === sessionMeant(options.session)) : options.all ? running : [pick(query, running)];
 
+    const stopped: { id: string; label: string }[] = [];
+    const already: { id: string; label: string }[] = [];
+    for (const run of targets) (stopRun(run) ? stopped : already).push({ id: run.id, label: run.label });
+    if (options.json) return emitJson({ stopped, alreadyStopped: already });
     if (targets.length === 0) {
-      console.log(dim("Nothing running."));
+      console.log(dim(options.session !== undefined ? "That session has nothing running." : "Nothing running."));
       return;
     }
-    for (const run of targets) {
-      const stopped = stopRun(run);
-      console.log(stopped ? `${green("✓")} stopped ${bold(run.id)} ${run.label}` : dim(`${run.id} ${run.label} had already stopped`));
-    }
+    for (const run of stopped) console.log(`${green("✓")} stopped ${bold(run.id)} ${run.label}`);
+    for (const run of already) console.log(dim(`${run.id} ${run.label} had already stopped`));
   },
 };
+
+function sessionMeant(given: string | boolean | undefined): string {
+  if (typeof given === "string" && given.trim()) return given.trim();
+  const own = agentSession();
+  if (!own) throw new WispError("No agent session here: name one with `--session <id>`, from `wisp ps --json`", "INVALID_INPUT");
+  return own;
+}
 
 /** The run a command means: the one named, or — when only one is running — that one. */
 function pick(query: string | undefined, runs: RunStatus[]): RunStatus {

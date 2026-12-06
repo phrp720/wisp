@@ -16,6 +16,8 @@ export interface Snapshot {
 export interface WorkspaceInfo {
   file: string;
   name: string;
+  ownName?: string;
+  worktree?: { branch: string; main: boolean };
   icon?: string;
   notes?: string;
   personal: boolean;
@@ -52,6 +54,7 @@ export interface PipelineInfo {
   needsAll: string[];
   status: { running: number; total: number; failing: number };
   waitingForTrust: number;
+  inputs?: { name: string; ask: string; choices?: string[]; default?: string; from?: string }[];
   lastRun?: { id: string; number?: number; ok: boolean; cancelled?: boolean; running?: boolean; startedAt: string; agent?: string };
 }
 
@@ -73,6 +76,7 @@ export type RunningRow =
       pipeline?: string;
       number?: number;
       agent?: string;
+      session?: string;
       history?: string;
       tally: { up: number; bad: number; total: number };
     })
@@ -99,6 +103,7 @@ export type RunningRow =
       exitCode?: number;
       startedAt: string;
       agent?: string;
+      session?: string;
       where: string;
       pipeline?: string;
       workspaceName: string;
@@ -129,6 +134,7 @@ export interface HistoryRun {
   finishedAt: string;
   trigger?: string;
   agent?: string;
+  session?: string;
   git?: { branch: string; commit: string; subject?: string };
   inputs?: Record<string, string>;
   steps: HistoryStepInfo[];
@@ -239,7 +245,7 @@ export interface DryRunStep {
 
 export type Edit =
   | { op: "workspace-create"; name: string; icon?: string; notes?: string }
-  | { op: "workspace-init"; dir: string; name: string; only: string[]; icon?: string; notes?: string }
+  | { op: "workspace-init"; dir: string; name: string; only: string[]; icon?: string; notes?: string; agents?: boolean }
   | { op: "workspace-details"; file: string; name: string; icon: string; notes: string }
   | { op: "workspace-delete"; file: string }
   | { op: "pipeline-add"; file: string; label: string; slug?: string; notes?: string }
@@ -266,6 +272,7 @@ export type Action =
   | { kind: "run"; request: RunRequest }
   | { kind: "stop-pipeline"; file: string; pipeline: string; deps: boolean }
   | { kind: "process"; id: string; action: "stop" | "restart" }
+  | { kind: "stop-runs"; ids: string[] }
   | { kind: "container"; name: string; action: "stop" | "start" | "restart" }
   | { kind: "cancel"; history: string }
   | { kind: "reveal"; path: string }

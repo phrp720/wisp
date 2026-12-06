@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { WispError } from "../../core/errors.js";
 import { interpret } from "../../core/project/index.js";
 import { runPlan, type PlannedStep } from "../../core/run/index.js";
-import { agentName } from "../../core/system/agent.js";
+import { agentFields } from "../../core/system/agent.js";
 import { currentOS } from "../../core/paths.js";
 import { failureOutput } from "../../core/system/processes.js";
 import type { SwitchTarget, TargetResult, Workspace } from "../../core/types.js";
@@ -40,7 +40,6 @@ export const exec: CommandDef<ExecOptions> = {
     const here = await maybeProject().catch(() => undefined);
     const workspace = here?.workspace ?? folderWorkspace(process.cwd());
     const detach = options.detach ?? false;
-    const agent = agentName();
     const target: SwitchTarget = {
       kind: "command",
       id: `exec:${slugify(label) || "command"}`,
@@ -55,7 +54,7 @@ export const exec: CommandDef<ExecOptions> = {
     const result = await runPlan(workspace, [step], {
       label,
       trigger: "exec",
-      ...(agent ? { agent } : {}),
+      ...agentFields(),
       mode: detach ? "background" : "inline",
       echo: !json,
       watched: true,

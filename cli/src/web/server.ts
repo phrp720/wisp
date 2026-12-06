@@ -127,6 +127,8 @@ async function act(state: WebState, action: Action): Promise<ActionAnswer> {
       return state.stopPipeline(action.file, action.pipeline, Boolean(action.deps));
     case "process":
       return action.action === "stop" || action.action === "restart" ? state.process(action.id, action.action) : invalid();
+    case "stop-runs":
+      return Array.isArray(action.ids) && action.ids.every((id) => typeof id === "string") ? state.stopRuns(action.ids) : invalid();
     case "container":
       return ["stop", "start", "restart"].includes(action.action) ? state.container(action.name, action.action) : invalid();
     case "cancel":

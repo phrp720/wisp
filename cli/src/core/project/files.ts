@@ -5,6 +5,7 @@ import { getOpenWithDefaults } from "../config.js";
 import { WispError, describe } from "../errors.js";
 import { currentOS, expandHome, workspacesDir } from "../paths.js";
 import { hashContents, localFileFor, readTrustedBytes, trustStateOf } from "../trust.js";
+import { worktreeOf } from "../system/git.js";
 import type { OS, TrustState, WorkspaceRead } from "../types.js";
 import { type Context, type Sources, inlineEntries, sectionEntries } from "./context.js";
 import { interpret, tagPipelines } from "./interpret.js";
@@ -95,6 +96,12 @@ export async function readProjectFile(file: string, options: ReadOptions = {}): 
     { file: path, personal, trust, os: options.os ?? currentOS(), defaults: await getOpenWithDefaults() },
   );
   if (local) read.workspace.local = localFileFor(path);
+  const worktree = personal ? undefined : await worktreeOf(dirname(path));
+  if (worktree) read.workspace.worktree = worktree;
+  if (worktree && !worktree.main) {
+    read.workspace.ownName = read.workspace.name;
+    read.workspace.name = `${read.workspace.name} · ${worktree.branch}`;
+  }
   return { ...read, hash };
 }
 

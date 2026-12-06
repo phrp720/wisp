@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { WispError, describe, isNotFound } from "./errors.js";
 import { expandHome, readJson, trustPath, withLock, writeJson } from "./paths.js";
+import { sameRepoPlace } from "./system/git.js";
 import { diffLines, type DiffLine } from "./text/diff.js";
 import type { TrustFile, TrustState, TrustedProject } from "./types.js";
 
@@ -71,13 +72,23 @@ export function hashContents(main: Buffer | string, local?: Buffer | string): st
  */
 export async function trustStateOf(file: string, hash?: string): Promise<TrustState> {
   const path = absolutePath(file);
-  const grant = (await listTrustedProjects()).find((entry) => entry.path === path);
-  if (!grant) return "untrusted";
+  const grants = await listTrustedProjects();
+  const grant = grants.find((entry) => entry.path === path);
+  const twins = grants.filter((entry) => entry.path !== path);
+  if (!grant && twins.length === 0) return "untrusted";
 
   const actual = hash ?? (await hashProjectFile(path).catch(() => undefined));
   if (!actual) return "untrusted";
+  if (grant?.hash === actual) return "trusted";
+  if (await trustedInAnotherWorktree(path, actual, twins)) return "trusted";
+  return grant ? "stale" : "untrusted";
+}
 
-  return grant.hash === actual ? "trusted" : "stale";
+export async function trustedInAnotherWorktree(path: string, hash: string, grants: TrustedProject[]): Promise<string | undefined> {
+  for (const twin of grants.filter((entry) => entry.hash === hash && entry.path !== path)) {
+    if (await sameRepoPlace(path, twin.path)) return twin.path;
+  }
+  return undefined;
 }
 
 /**

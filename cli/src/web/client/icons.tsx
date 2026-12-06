@@ -11,6 +11,10 @@ import {
   RefreshIcon,
   Search01Icon,
   SparklesIcon,
+  ClaudeIcon,
+  GoogleGeminiIcon,
+  ChatGptIcon,
+  CopilotIcon,
   StopIcon,
   WorkflowSquare03Icon,
   Alert02Icon,
@@ -58,6 +62,10 @@ export const ICONS = {
   restart: RefreshIcon,
   search: Search01Icon,
   agent: SparklesIcon,
+  claude: ClaudeIcon,
+  gemini: GoogleGeminiIcon,
+  openai: ChatGptIcon,
+  copilot: CopilotIcon,
   stop: StopIcon,
   pipeline: WorkflowSquare03Icon,
   warning: Alert02Icon,
@@ -92,6 +100,15 @@ export const ICONS = {
 } satisfies Record<string, IconSvgElement>;
 
 export type IconName = keyof typeof ICONS;
+
+export function agentIcon(agent: string | undefined): IconName {
+  const name = (agent ?? "").toLowerCase();
+  if (name.includes("claude")) return "claude";
+  if (name.includes("gemini")) return "gemini";
+  if (name.includes("codex") || name.includes("openai") || name.includes("chatgpt")) return "openai";
+  if (name.includes("copilot")) return "copilot";
+  return "agent";
+}
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
   return <HugeiconsIcon icon={ICONS[name]} size={size} strokeWidth={2} className={`icon ${name === "running" ? "spin" : ""} ${className ?? ""}`} />;

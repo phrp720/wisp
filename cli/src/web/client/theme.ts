@@ -7,9 +7,7 @@ export function chosenTheme(): Theme | undefined {
   return stored === "light" || stored === "dark" ? stored : undefined;
 }
 
-export function systemTheme(): Theme {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
+export const DEFAULT_THEME: Theme = "dark";
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset["theme"] = theme;
@@ -21,8 +19,5 @@ export function chooseTheme(theme: Theme): void {
 }
 
 export function startTheme(): void {
-  applyTheme(chosenTheme() ?? systemTheme());
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    if (!chosenTheme()) applyTheme(systemTheme());
-  });
+  applyTheme(chosenTheme() ?? DEFAULT_THEME);
 }

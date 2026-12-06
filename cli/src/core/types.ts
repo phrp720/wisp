@@ -162,6 +162,9 @@ export interface Workspace {
   trusted: boolean;
   /** The `.wisp.local.json` merged in beside the file, when there is one. */
   local?: string;
+  worktree?: { repo: string; top: string; branch: string; main: boolean };
+  /** The name its file gives it, when `name` has the branch of a linked worktree added. */
+  ownName?: string;
   links: Link[];
   folders: Folder[];
   files: FileRef[];
@@ -398,6 +401,7 @@ export interface SwitchOptions {
   /** What started it, for history: "tui", "cli", "hook", "retry". */
   trigger?: string;
   agent?: string;
+  session?: string;
 }
 
 /** A program and its arguments, ready to spawn — no shell parsing in between. */

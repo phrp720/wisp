@@ -67,6 +67,14 @@ describe("setting up a project folder from the page", () => {
     expect(await state.edit({ op: "workspace-init", dir: join(dir, "nowhere"), name: "X", only: [] })).toMatchObject({ ok: false });
   });
 
+  it("tells the project's agents to use Wisp only when asked", async () => {
+    const state = webState({ cwd: dir, allowTrust: true });
+    await state.edit({ op: "workspace-init", dir: join(dir, "code", "notes"), name: "Notes", only: [] });
+    await expect(readFile(join(dir, "code", "notes", "AGENTS.md"), "utf8")).rejects.toThrow();
+    await state.edit({ op: "workspace-init", dir: app, name: "Shop", only: [], agents: true });
+    expect(await readFile(join(app, "AGENTS.md"), "utf8")).toContain("wisp exec -d --name");
+  });
+
   it("does nothing unless a person started the page at a terminal", async () => {
     const state = webState({ cwd: dir });
     expect(await webState({ cwd: dir, choosePath: async () => app }).choosePath("folder")).toMatchObject({ message: expect.any(String) });

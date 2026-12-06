@@ -44,5 +44,7 @@ pnpm website:build # after changing website/
 - Without a terminal, nothing prompts: scripts and agents must never hang.
 - Wisp never runs a cloned file's commands until a person approves them with `wisp trust`.
   Don't add a way around that, and don't run `wisp trust` on a person's behalf.
+  The one exception, chosen on purpose: a file byte for byte identical to one trusted in
+  another git worktree of the same repository, at the same place in it (`core/trust.ts`).
 - Docs and website text: no em dashes (—). Use commas, colons, brackets or a new sentence.
 - Tests live in `cli/tests/`, mirroring `cli/src/` (`*.test.ts`, `*.test.tsx`). Add one with every behaviour change.

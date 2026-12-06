@@ -1,5 +1,6 @@
-import { relative } from "node:path";
+import { dirname, relative } from "node:path";
 
+import { writeAgentNotes } from "../../core/agents.js";
 import { createPersonalWorkspace } from "../../core/edit.js";
 import { tildify } from "../../core/paths.js";
 import { WispError } from "../../core/errors.js";
@@ -12,7 +13,7 @@ import { emitJson } from "../lib/context.js";
 import type { CommandDef } from "../lib/define.js";
 import { Prompter, checklist } from "../lib/prompt.js";
 
-export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean; only?: string; empty?: boolean; name?: string; personal?: boolean; json?: boolean }> = {
+export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean; only?: string; empty?: boolean; name?: string; personal?: boolean; json?: boolean; agents?: boolean }> = {
   name: "init",
   summary: `Write a ${PROJECT_FILE} for this project, guessed from what is here`,
   options: [
@@ -24,10 +25,15 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
     ["--name <name>", "the workspace's name; at a terminal Wisp asks, offering the one it found"],
     ["-p, --personal", "create a personal workspace instead, for what belongs to no repository"],
     ["--json", "with --personal: print the new workspace as JSON"],
+    ["--agents", "also add a section to AGENTS.md (and CLAUDE.md, if there is one) telling agents to run their commands through Wisp"],
   ],
-  examples: ["wisp init", "wisp init --empty", "wisp init --print", 'wisp init --only "Dev,Verify"', "wisp init --personal --name Homelab"],
+  examples: ["wisp init", "wisp init --agents", "wisp init --empty", "wisp init --print", 'wisp init --only "Dev,Verify"', "wisp init --personal --name Homelab"],
 
   async run(_args, options) {
+    const tellAgents = async (file: string) => {
+      if (!options.agents) return;
+      for (const entry of await writeAgentNotes(dirname(file))) if (entry.change !== "skipped" && entry.change !== "unchanged") console.log(`${green("✓")} told agents to use Wisp in ${cyan(relative(process.cwd(), entry.file) || entry.file)}`);
+    };
     const terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
     if (options.personal) {
@@ -66,6 +72,7 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
 
     const writeEmpty = async () => {
       await writeProjectDraft(empty, options.force ?? false);
+      await tellAgents(empty.file);
       console.log(`${green("✓")} wrote ${cyan(relative(process.cwd(), empty.file) || empty.file)} ${dim("· no pipelines yet")}`);
       console.log(dim("Next: open `wisp` and press a to add your first pipeline, or write them in the file."));
     };
@@ -106,6 +113,7 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
       }
       draft = await draftProject(process.cwd(), { name, only: chosen });
       await writeProjectDraft(draft, options.force ?? false);
+      await tellAgents(draft.file);
       const where = cyan(relative(process.cwd(), draft.file) || draft.file);
       if (chosen.length > 0) {
         console.log(`${green("✓")} wrote ${where} ${dim(`· ${chosen.join(", ")}`)}`);
@@ -145,6 +153,7 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
     }
 
     await writeProjectDraft(draft, options.force ?? false);
+    await tellAgents(draft.file);
 
     console.log(`${green("✓")} wrote ${cyan(relative(process.cwd(), draft.file) || draft.file)}`);
     console.log(dim("Run it with `wisp`. Check it any time with `wisp check`."));
