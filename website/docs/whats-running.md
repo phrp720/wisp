@@ -16,6 +16,22 @@ Commands that keep running go in the background, with their output kept. They ke
 when you close Wisp or disconnect, and they're there again when you come back. Rather have a
 terminal window per command, or a tmux session? Choose it in [Settings](./settings).
 
+## One command, no pipeline
+
+Not everything deserves a pipeline: one test file, a script, a server you need for a moment.
+`wisp exec` runs it and keeps it like a run, its output and result in History:
+
+```bash
+wisp exec -- pnpm test auth.spec.ts          # here, with its output; exits with its code
+wisp exec -d --name api -- pnpm dev          # in the background, like a pipeline's server
+wisp logs api -f                             # then read it, and stop it
+wisp stop api
+```
+
+With `-d` it shows in Running, and asking again while it runs starts nothing. One argument is
+run as written by your shell (`wisp exec "pnpm lint && pnpm test"`); several are quoted word
+by word. It's how [agents](./agents#watching-what-agents-run) run things you can see.
+
 ## The Running tab
 
 In the dashboard (`2`), each pipeline that's up shows what it started, with health and

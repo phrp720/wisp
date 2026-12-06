@@ -78,8 +78,12 @@ Then Wisp:
   once when something starts failing and once when it's back, which makes a simple uptime check.
 - **Is safe with cloned repos.** A file's commands run only after you've read them and run
   `wisp trust`. Any change, a `git pull` included, asks again.
-- **Works with agents.** Every command takes `--json`, nothing prompts without a terminal,
-  and `wisp help agents` prints the whole reference. An agent can't approve its own commands.
+- **Has a web dashboard too.** `wisp ui` opens the same pipelines, live logs and History in
+  your browser, with each pipeline's diagram and each run's timeline.
+- **Shows what your agents run.** `wisp agents setup` tells coding agents to start their
+  commands through Wisp (`wisp exec`), so you see them live, marked with the agent and its
+  session, and can stop them all at once. Every command takes `--json`, nothing prompts
+  without a terminal, and an agent can't approve its own commands.
 
 <p align="center">
   <img src="https://willowisp.dev/demo/dashboard.gif" alt="Wisp's dashboard: running a pipeline in its box, its server's live output on the Running tab, then the History tab" width="900" />
@@ -102,7 +106,8 @@ cd ~/dev/acme
 wisp init          # suggests pipelines from what the project has; keep the ones you want
 wisp trust         # read what it would run, then allow it
 wisp run acme dev  # run one, from any folder
-wisp               # the dashboard
+wisp               # the dashboard, in your terminal
+wisp ui            # or in your browser
 ```
 
 ## Development

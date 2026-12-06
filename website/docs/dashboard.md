@@ -2,7 +2,8 @@
 
 `wisp` opens a dashboard of all your workspaces, right in your terminal: run a pipeline,
 watch what it started, look back at past runs, and make pipelines through forms. It works the
-same at your desk, over SSH and in tmux.
+same at your desk, over SSH and in tmux. Rather have it in a browser? `wisp ui` opens the
+[web dashboard](./web-dashboard).
 
 <Recording name="dashboard" alt="Wisp's dashboard: running a pipeline in its box, its server's live output on the Running tab, then the History tab" />
 

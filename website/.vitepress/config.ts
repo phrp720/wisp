@@ -164,6 +164,7 @@ export default defineConfig({
           text: "Tools",
           items: [
             { text: "The dashboard", link: "/docs/dashboard" },
+            { text: "The web dashboard", link: "/docs/web-dashboard" },
             { text: "Settings", link: "/docs/settings" },
           ],
         },

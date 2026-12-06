@@ -19,12 +19,19 @@ If `wisp` is not installed, ask the user before installing it (`npm install -g @
 1. `wisp show --json`: what this project can run. Commands of a file not yet trusted are
    under `withheld`, not `steps`.
 2. Edit `.wisp.json`, then `wisp check --json` until `errors` is 0.
-3. `wisp <pipeline> --dry-run --json` to see the plan.
-4. `wisp <pipeline> --inline` for checks (read the output directly), or `--detach` for
+3. `wisp run <pipeline> --dry-run --json` to see the plan.
+4. `wisp run <pipeline> --inline` for checks (read the output directly), or `--detach` for
    servers, then `wisp ps --json`, `wisp logs <name>` and `wisp down <pipeline>`.
 5. After a failure: under `--json`, each failed step's `output` holds its last 40 lines. For
    the whole of it, `wisp history <id> --log <n>`. For a server, `wisp logs <name> --grep error`
    or `--since-restart`.
+
+## Commands outside a pipeline
+
+Run one-off commands through Wisp instead of your own shell, so the user sees them in
+`wisp ui` and History: `wisp exec -- <command>` (prints the output, exits with its code), and
+`wisp exec -d --name <name> -- <command>` for a server or watcher. Before you finish, stop what
+you started: `wisp stop --session`.
 
 Add `--json` to anything you parse. `"ok": false` comes with exit code 1, and a refusal
 is `{"ok": false, "error": {"code": "…", "message": "…", "hint": "…"}}`.
