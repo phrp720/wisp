@@ -27,13 +27,13 @@ push.
 Cron runs a pipeline by its file's path, so it doesn't depend on which folder it starts in:
 
 ```
-0 3 * * * wisp use /srv/shop/.wisp.json Backup
+0 3 * * * wisp run /srv/shop/.wisp.json Backup
 ```
 
 And at boot, to bring an app back up:
 
 ```
-@reboot wisp use /srv/shop/.wisp.json App
+@reboot wisp run /srv/shop/.wisp.json App
 ```
 
 Every run is in [History](./history), a step that hangs past its
@@ -45,7 +45,7 @@ Every run is in [History](./history), a step that hangs past its
 Without a terminal, Wisp never stops to ask. Pass what it would ask:
 
 ```bash
-wisp acme deploy --input env=production --yes
+wisp run acme deploy --input env=production --yes
 ```
 
 | | |

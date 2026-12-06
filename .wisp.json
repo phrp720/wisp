@@ -68,6 +68,15 @@
       ]
     },
     {
+      "label": "Open the project pages",
+      "color": "#38bdf8",
+      "steps": [
+        { "url": "https://github.com/phrp720/wisp", "label": "Repository" },
+        { "url": "https://willowisp.dev", "label": "Live website" },
+        { "url": "https://www.npmjs.com/package/@phrp720/wisp", "label": "npm package" }
+      ]
+    },
+    {
       "label": "Bump the version",
       "color": "#f97316",
       "inputs": { "version": { "ask": "New version? (like 0.1.1 for fixes, 0.2.0 for features)" } },
@@ -81,15 +90,6 @@
       "color": "#94a3b8",
       "steps": [
         { "url": "https://willowisp.dev/docs", "label": "Documentation" }
-      ]
-    },
-    {
-      "label": "Open the project pages",
-      "color": "#38bdf8",
-      "steps": [
-        { "url": "https://github.com/phrp720/wisp", "label": "Repository" },
-        { "url": "https://willowisp.dev", "label": "Live website" },
-        { "url": "https://www.npmjs.com/package/@phrp720/wisp", "label": "npm package" }
       ]
     }
   ]

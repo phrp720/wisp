@@ -131,6 +131,7 @@ export async function runCommand(step: PlannedStep, index: number, context: Cont
     asset: target.id,
     pipeline: step.pipeline,
     ...(context.historyId ? { historyId: context.historyId } : {}),
+    ...(context.options.agent ? { agent: context.options.agent } : {}),
   };
 
   if (route.kind === "inline") {

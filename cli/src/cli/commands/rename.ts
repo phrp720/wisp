@@ -37,6 +37,6 @@ export const rename: CommandDef<{ json?: boolean }> = {
 
     console.log(`${green("✓")} renamed ${bold(pipeline.label)} to ${bold(name)} in ${read.workspace.name} ${dim("· with the steps that run it")}`);
     if (read.trust === "trusted" && trust !== "trusted") console.log(yellow("The file changed, so its commands wait for `wisp trust` again."));
-    if (renamed) console.log(dim(`Run it from any folder with \`wisp ${slugify(read.workspace.name)} ${shortest(renamed, after.workspace.pipelines)}\`.`));
+    if (renamed) console.log(dim(`Run it from any folder with \`wisp run ${slugify(read.workspace.name)} ${shortest(renamed, after.workspace.pipelines)}\`.`));
   },
 };

@@ -80,27 +80,23 @@ export function upMark(workspace: Workspace, pipeline: Workspace["pipelines"][nu
  * What to run, when a command needed a pipeline and was not given one. Ends on a line that
  * can be pasted, naming the workspace whenever the workspace was named.
  */
-export const COMMAND_WORDS: ReadonlySet<string> = new Set(["agents", "check", "completion", "doctor", "down", "help", "history", "hook", "init", "lint", "list", "logs", "ls", "notify", "open-with", "pick", "ps", "rename", "restart", "run", "scan", "show", "spec", "status", "stop", "trust", "use"]);
-
 const FILLER = new Set(["a", "an", "and", "at", "by", "for", "from", "in", "into", "it", "my", "of", "off", "on", "or", "our", "the", "to", "up", "with"]);
 
 /**
  * A short word that still names this pipeline among the ones it sits with: the last word that
- * means something, since a label names its object last ("Work on storefront"). Typed on its
- * own (`alone`), it never suggests a command's name, which `wisp <word>` would run instead.
+ * means something, since a label names its object last ("Work on storefront").
  */
-export function shortest(pipeline: Pipeline, among: Pipeline[] = [], alone = false): string {
-  if (pipeline.slug) return alone && COMMAND_WORDS.has(pipeline.slug) ? `use ${pipeline.slug}` : pipeline.slug;
+export function shortest(pipeline: Pipeline, among: Pipeline[] = []): string {
+  if (pipeline.slug) return pipeline.slug;
   const others = among.filter((candidate) => candidate.id !== pipeline.id);
   const slug = slugify(pipeline.label);
   const words = slug.split("-").filter((word) => word && !FILLER.has(word)).reverse();
 
   for (const word of words) {
-    if (alone && COMMAND_WORDS.has(word)) continue;
     if (!others.some((other) => hasWords(other.label, word))) return word;
   }
 
-  return alone && COMMAND_WORDS.has(slug) ? `use ${slug}` : slug;
+  return slug;
 }
 
 /** Everything a workspace file had to say about itself, worst first. */

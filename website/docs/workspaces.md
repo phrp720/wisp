@@ -16,7 +16,7 @@ wisp show acme      # a workspace's pipelines and their steps
 
 Wisp finds a project's file by walking up from the folder you're in, like git finds `.git`.
 Once you've run something there, or `wisp scan ~/dev` has found it, it's known from any
-folder: `wisp acme dev`.
+folder: `wisp run acme dev`.
 
 The workspace's name is its `name`, or the folder's name when there's none. An `icon` (an
 emoji), a `color` and `notes` make it easier to spot in the dashboard.
@@ -49,7 +49,7 @@ backups of your photos, the day's tabs.
 ```
 
 ```bash
-wisp homelab tunnel
+wisp run homelab tunnel
 ```
 
 Make one with `N` in the dashboard, or from the command line:

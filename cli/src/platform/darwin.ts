@@ -61,6 +61,17 @@ export const darwin: Platform = {
     await run("open", [...(options.background ? ["-g"] : []), url]);
   },
 
+  async choosePath(kind, prompt, from) {
+    const start = from ? ` default location (POSIX file ${JSON.stringify(from)})` : "";
+    const script = [`tell application (path to frontmost application as text)`, `set chosen to choose ${kind} with prompt ${JSON.stringify(prompt)}${start}`, `end tell`, `POSIX path of chosen`];
+    try {
+      return (await run("osascript", script.flatMap((line) => ["-e", line]))).trim().replace(/(.)\/$/, "$1") || undefined;
+    } catch (error) {
+      if (/-128|cancel/i.test(error instanceof Error ? error.message : String(error))) return undefined;
+      throw error;
+    }
+  },
+
   async openPath(path, options = {}) {
     const app = options.app?.trim();
     await run("open", [...(options.background ? ["-g"] : []), ...(app ? appArgs(app) : []), path]);

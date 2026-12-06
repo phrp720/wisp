@@ -13,11 +13,11 @@ tag. Its steps use them as `{{name}}`:
 }
 ```
 
-`wisp deploy` asks at the terminal, and the dashboard asks with a short form. A script
+`wisp run deploy` asks at the terminal, and the dashboard asks with a short form. A script
 passes the value instead:
 
 ```bash
-wisp acme deploy --input env=production
+wisp run acme deploy --input env=production
 ```
 
 ## Writing one

@@ -31,7 +31,7 @@ describe("wisp init --personal", () => {
     const read = await readProjectFile(file);
     expect(read.workspace).toMatchObject({ name: "Homelab", personal: true, pipelines: [] });
     expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ name: "Homelab", pipelines: [] });
-    expect(printed.join("\n")).toContain("wisp homelab <pipeline>");
+    expect(printed.join("\n")).toContain("wisp run homelab <pipeline>");
   });
 
   it("prints it as JSON for a script, and refuses a name that is taken", async () => {

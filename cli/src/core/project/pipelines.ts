@@ -301,7 +301,7 @@ function specialStep(target: Record<string, unknown>, at: string, ctx: Context):
       ctx.found.push({
         level: "error",
         at,
-        message: `dropped: a pipeline step runs a pipeline of this file. To run "${pipeline}" from another project, run it as a command: { "run": "wisp use <its .wisp.json> ${pipeline}", "finishes": true }`,
+        message: `dropped: a pipeline step runs a pipeline of this file. To run "${pipeline}" from another project, run it as a command: { "run": "wisp run <its .wisp.json> ${pipeline}", "finishes": true }`,
       });
       return undefined;
     }

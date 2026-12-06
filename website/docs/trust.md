@@ -28,7 +28,7 @@ changed since you trusted it, the lines that changed come first (`↑↓` scroll
 ## A pipeline never runs halfway
 
 Press `⏎` on a pipeline that needs trust, and the same list opens first, with
-**Trust and run**. `wisp dev` asks the same at a terminal. In a script or a git hook, it stops
+**Trust and run**. `wisp run dev` asks the same at a terminal. In a script or a git hook, it stops
 with `NOT_TRUSTED` and runs nothing.
 
 | | |

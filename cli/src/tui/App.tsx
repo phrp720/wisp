@@ -363,14 +363,37 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
   );
 
   const runPipeline = useCallback(
-    async (read: WorkspaceRead, label: string, dryRun: boolean) => {
+    async (read: WorkspaceRead, label: string, dryRun: boolean, checked = false) => {
       // Not half a run: a pipeline with steps waiting for trust asks first. A dry run still goes
       // ahead, since showing what would be skipped is its point.
       if (!dryRun && waitingForTrust(read, label).length > 0) return setView({ kind: "trust", read, then: label });
+      if (!dryRun && !checked && !busy.current) {
+        const state = await services.alreadyRunning(read, label).catch(() => undefined);
+        if (state && (state.inProgress || state.fullyUp)) {
+          const what = state.inProgress
+            ? `is still running${state.inProgress.number ? ` (run #${state.inProgress.number})` : ""}`
+            : `is already up${state.up.length > 0 ? `: ${state.up.join(", ")}` : ""}`;
+          selectPipeline(read, state.pipeline);
+          return setView({ kind: "already-running", file: read.workspace.file, pipeline: state.pipeline, what });
+        }
+      }
       await launch(read, label, dryRun, (callbacks) => services.run(read, label, callbacks), `${read.workspace.name} ${glyphs.arrow} ${label}`);
     },
-    [services, glyphs.arrow, launch],
+    [services, glyphs.arrow, launch, selectPipeline],
   );
+
+  const restartPipeline = (read: WorkspaceRead, target: Pipeline) => {
+    setMessage(`Restarting ${target.label}…`);
+    void services
+      .down(read, target, { deps: true })
+      .then(async (result) => {
+        for (const stopped of result.stopped) expected.current.add(stopped.id);
+        setRuns(await services.runs());
+        if (result.stopped.length > 0) await new Promise((done) => setTimeout(done, 500));
+        await runPipeline(read, target.label, false, true);
+      })
+      .catch((error: unknown) => setMessage(describe(error)));
+  };
 
   /** The failed part of the last run, again — not the whole pipeline. */
   const retryFailed = useCallback(async () => {
@@ -555,7 +578,7 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
               setRuns(await services.runs());
               if (restart) {
                 if (result.stopped.length > 0) await new Promise((done) => setTimeout(done, 500));
-                await runPipeline(read, pipelineDef.label, false);
+                await runPipeline(read, pipelineDef.label, false, true);
               } else say(`${pipelineDef.label}: stopped ${result.stopped.length}`);
             })
             .catch((error: unknown) => setMessage(describe(error)));
@@ -1057,6 +1080,26 @@ export function App({ services, glyphs = defaultGlyphs(), size, mouse, initial }
           // read them again: the next run uses the new choice, without restarting Wisp.
           void reload(current?.workspace.file);
         }} />
+      ) : view.kind === "already-running" ? (
+        <Box flexDirection="column" height={bodyHeight} borderStyle={glyphs.border} borderColor={TONE.busy} paddingX={1}>
+          <Text bold>{`${view.pipeline} ${view.what}`}</Text>
+          <Text> </Text>
+          <Text wrap="wrap">Running it again would start it on top of itself. Restart stops it, and the pipelines it needs, then runs it fresh.</Text>
+          <Text> </Text>
+          <Choice
+            yes="Restart it"
+            no="Leave it running"
+            danger
+            onAnswer={(again) => {
+              const read = reads.find((candidate) => candidate.workspace.file === view.file);
+              const target = read?.workspace.pipelines.find((entry) => entry.label === view.pipeline);
+              setView({ kind: "browse" });
+              if (!again) return say(`Left ${view.pipeline} running`);
+              if (read && target) restartPipeline(read, target);
+            }}
+            onCancel={() => setView({ kind: "browse" })}
+          />
+        </Box>
       ) : view.kind === "stop-pipeline" ? (
         <Box flexDirection="column" height={bodyHeight} borderStyle={glyphs.border} borderColor={TONE.busy} paddingX={1}>
           <Text bold>{`Stop ${view.pipeline}?`}</Text>

@@ -3,7 +3,7 @@ import type { RawPipeline, RawInput, RawStep } from "../core/edit.js";
 import type { Environment } from "../core/system/environment.js";
 import type { HistoryEntry } from "../core/history.js";
 import type { RunStatus, StartResult } from "../core/system/processes.js";
-import type { DownResult, PlannedStep } from "../core/run/index.js";
+import type { AlreadyRunning, DownResult, PlannedStep } from "../core/run/index.js";
 import type { NotifyChoice } from "../core/config.js";
 import type { Delivery } from "../core/notify.js";
 import type { Pipeline, InputSpec, NotifySettings, SwitchResult, SwitchTarget, TargetResult, WorkspaceRead } from "../core/types.js";
@@ -11,6 +11,7 @@ import type { Pipeline, InputSpec, NotifySettings, SwitchResult, SwitchTarget, T
 export type { NotifyChoice };
 import type { Unreadable } from "../core/workspaces.js";
 import type { ChangesSinceTrust } from "../core/trust.js";
+import { score } from "../core/text/fuzzy.js";
 
 /** Everything the TUI shows: the workspaces, in the order the list shows them. */
 export interface Library {
@@ -41,6 +42,7 @@ export interface Services {
   /** The failed part of a past run, planned against the pipeline as it is now. */
   planRetry(read: WorkspaceRead, entry: HistoryEntry): Promise<PlannedStep[]>;
   questions(read: WorkspaceRead, pipeline: string, values?: Record<string, string>): Promise<string[]>;
+  alreadyRunning(read: WorkspaceRead, pipeline: string): Promise<AlreadyRunning>;
   inputs(read: WorkspaceRead, pipeline: string): Promise<InputSpec[]>;
   /** Run part of a plan again — the steps that failed, and what they kept from running. */
   retry(read: WorkspaceRead, steps: PlannedStep[], label: string, callbacks: RunCallbacks): Promise<SwitchResult>;
@@ -187,26 +189,7 @@ export function search(reads: WorkspaceRead[], query: string): SearchHit[] {
   return hits.sort((left, right) => right.score - left.score);
 }
 
-/** How well `needle` matches `text` as a subsequence, or undefined when it does not. */
-export function score(text: string, needle: string): number | undefined {
-  if (!needle) return 0;
-  const haystack = text.toLowerCase();
-  let total = 0;
-  let position = -1;
-  let streak = 0;
-
-  for (const char of needle) {
-    const found = haystack.indexOf(char, position + 1);
-    if (found === -1) return undefined;
-    streak = found === position + 1 ? streak + 1 : 0;
-    const wordStart = found === 0 || /[\s›/_.-]/.test(haystack[found - 1] ?? "");
-    total += 1 + streak * 2 + (wordStart ? 3 : 0);
-    position = found;
-  }
-
-  // Shorter texts with the same matches are closer to what was meant.
-  return total - haystack.length * 0.01;
-}
+export { score } from "../core/text/fuzzy.js";
 
 /** The slice of a list that fits in `height` rows and keeps `selected` in view. */
 export function windowed<T>(items: T[], selected: number, height: number): { items: T[]; offset: number } {

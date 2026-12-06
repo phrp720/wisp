@@ -66,20 +66,20 @@ describe("one word", () => {
     standIn(wisp);
     const refused = resolveRun("doc", undefined, undefined);
     await expect(refused).rejects.toMatchObject({ code: "NO_PIPELINE" });
-    await expect(refused).rejects.toThrow("Wisp has no pipeline called \"doc\". Did you mean `wisp documentation`, `wisp document`?");
+    await expect(refused).rejects.toThrow("Wisp has no pipeline called \"doc\". Did you mean `wisp run documentation`, `wisp run document`?");
   });
 
   it("suggests a pipeline for a typo, or for the start of its slug", async () => {
     standIn(wisp);
-    await expect(resolveRun("documantation", undefined, undefined)).rejects.toThrow("Did you mean `wisp documentation`?");
-    await expect(resolveRun("work-on-th", undefined, undefined)).rejects.toThrow("Did you mean `wisp work-on-the-cli`?");
+    await expect(resolveRun("documantation", undefined, undefined)).rejects.toThrow("Did you mean `wisp run documentation`?");
+    await expect(resolveRun("work-on-th", undefined, undefined)).rejects.toThrow("Did you mean `wisp run work-on-the-cli`?");
   });
 
   it("never runs another project's pipeline, and says how to", async () => {
     standIn(wisp);
     const refused = resolveRun("deploy", undefined, undefined);
     await expect(refused).rejects.toMatchObject({ code: "NO_PIPELINE" });
-    await expect(refused).rejects.toThrow("Wisp has no pipeline called \"deploy\". Elsewhere: `wisp mira deploy`.");
+    await expect(refused).rejects.toThrow("Wisp has no pipeline called \"deploy\". Elsewhere: `wisp run mira deploy`.");
   });
 
   it("is not a workspace: naming one says how to see its pipelines", async () => {
@@ -89,7 +89,7 @@ describe("one word", () => {
 
   it("outside a project, runs nothing", async () => {
     standIn(outside);
-    await expect(resolveRun("deploy", undefined, undefined)).rejects.toThrow("\"deploy\" is not a pipeline here: this folder has no .wisp.json. Elsewhere: `wisp mira deploy`.");
+    await expect(resolveRun("deploy", undefined, undefined)).rejects.toThrow("\"deploy\" is not a pipeline here: this folder has no .wisp.json. Elsewhere: `wisp run mira deploy`.");
   });
 });
 
@@ -102,10 +102,10 @@ describe("two words", () => {
   });
 });
 
-describe("wisp use with no pipeline", () => {
+describe("wisp run with no pipeline", () => {
   it("refuses and lists what to type", async () => {
     standIn(wisp);
-    await expect(use.run([], {})).rejects.toThrow("Name a pipeline of Wisp: `wisp work-on-the-cli`, `wisp documentation`, `wisp document`");
+    await expect(use.run([], {})).rejects.toThrow("Name a pipeline of Wisp: `wisp run work-on-the-cli`, `wisp run documentation`, `wisp run document`");
   });
 });
 

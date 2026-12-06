@@ -269,7 +269,7 @@ describe("pipelines", () => {
       { kind: "pipeline", pipeline: "db", name: "db" },
       { kind: "pipeline", pipeline: "web", after: ["db"] },
     ]);
-    expect(diagnostics).toContainEqual(expect.objectContaining({ level: "error", message: expect.stringContaining('"wisp use <its .wisp.json> cache"') }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ level: "error", message: expect.stringContaining('"wisp run <its .wisp.json> cache"') }));
     expect(diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining('"nope"') }));
   });
 

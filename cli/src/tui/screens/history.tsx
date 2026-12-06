@@ -706,7 +706,7 @@ function notifiedCell(notified: NonNullable<HistoryEntry["notified"]>): [string,
 /** The line under a run's title: how it started, against what, how it ended, how long. */
 function Summary({ entry }: { entry: HistoryEntry }) {
   const cells: [string, string, string?][] = [
-    ["Triggered", `${triggerWords(entry.trigger) ? `from ${triggerWords(entry.trigger)} ` : ""}${since(entry.startedAt)}`],
+    ["Triggered", `${entry.agent ? `by ${entry.agent} ` : ""}${triggerWords(entry.trigger) ? `from ${triggerWords(entry.trigger)} ` : ""}${since(entry.startedAt)}`],
     ...(entry.git ? ([["Commit", `${entry.git.branch} @ ${entry.git.commit}${entry.git.subject ? `  “${clip(entry.git.subject, 40)}”` : ""}`]] as [string, string][]) : []),
     ...(entry.inputs ? ([["With", Object.entries(entry.inputs).map(([name, value]) => `${name}=${value}`).join(" ")]] as [string, string][]) : []),
     entry.running
@@ -734,6 +734,10 @@ function Summary({ entry }: { entry: HistoryEntry }) {
 }
 
 export function pipeline(entry: HistoryEntry, mark = ""): GraphNode[] {
+  return groupByPipeline(runSteps(entry), mark);
+}
+
+export function runSteps(entry: HistoryEntry): StepNode[] {
   const steps = allSteps(entry);
   const stageOf = (step: HistoryStep, at: number) => step.stage ?? at + 1;
   const ownerOf = (step: HistoryStep) => (step.pipeline ? (step.workspace ? `${step.workspace} › ${step.pipeline}` : step.pipeline) : undefined);
@@ -780,7 +784,7 @@ export function pipeline(entry: HistoryEntry, mark = ""): GraphNode[] {
       ...(!step.state && step.cancelled ? { cancelled: true } : {}),
     };
   });
-  return groupByPipeline(nodes, mark);
+  return nodes;
 }
 
 /** A past step as the sentence the rest of Wisp would use for it. */
@@ -830,7 +834,7 @@ export function formatDuration(ms: number): string {
 }
 
 function triggerWords(trigger: string | undefined): string {
-  return { tui: "the dashboard", cli: "the command line", hook: "a git hook", retry: "a retry" }[trigger ?? ""] ?? "";
+  return { tui: "the dashboard", cli: "the command line", hook: "a git hook", retry: "a retry", exec: "wisp exec", ui: "the web page" }[trigger ?? ""] ?? "";
 }
 
 
@@ -889,6 +893,8 @@ function searchText(entry: HistoryEntry): (string | undefined)[] {
     entry.git?.commit,
     entry.git?.subject,
     triggerWords(entry.trigger),
+    entry.agent,
+    entry.agent ? "agent" : undefined,
     entry.id,
   ];
 }

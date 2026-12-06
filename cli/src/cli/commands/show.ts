@@ -45,7 +45,7 @@ export const show: CommandDef<{ json?: boolean }> = {
       const here = await maybeProject().catch(() => undefined);
       const prefix = here?.workspace.file === workspace.file ? "" : `${slugify(workspace.name)} `;
       console.log();
-      console.log(dim(`Run one with \`wisp ${prefix}${shortest(first, workspace.pipelines, prefix === "")}\`, or \`wisp pick${prefix ? ` ${prefix.trim()}` : ""}\` to choose.`));
+      console.log(dim(`Run one with \`wisp run ${prefix}${shortest(first, workspace.pipelines)}\`, or \`wisp pick${prefix ? ` ${prefix.trim()}` : ""}\` to choose.`));
     }
   },
 };

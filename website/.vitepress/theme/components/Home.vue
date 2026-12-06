@@ -4,7 +4,7 @@ import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { icons, svgAttrs, uses, type IconData } from "../useCases";
 import { onMounted, onBeforeUnmount, ref } from "vue";
 
-const command = "wisp acme dev";
+const command = "wisp run acme dev";
 const typed = ref("");
 const shown = ref(0);
 const steps = [
@@ -56,7 +56,7 @@ const kinds = [
 
 const pillars = [
   { icon: "flow", title: "In parallel, or in order", text: "Steps start together unless they wait for others, like the API for a healthy database." },
-  { icon: "folder", title: "From any folder", text: "<code>wisp acme dev</code> from wherever you are. No <code>cd</code> first." },
+  { icon: "folder", title: "From any folder", text: "<code>wisp run acme dev</code> from wherever you are. No <code>cd</code> first." },
   { icon: "watch", title: "Knows what it started", text: "Servers never start twice, each keeps its log, and <code>wisp down</code> stops it all." },
   { icon: "history", title: "History of every run", text: "Each run kept like CI, with its commit and output. Retry only what failed." },
 ];
@@ -78,7 +78,7 @@ const more = [
 <template>
   <div class="home">
     <section class="wrap demo-wrap">
-      <div class="terminal" aria-label="A terminal in the home folder running wisp acme dev">
+      <div class="terminal" aria-label="A terminal in the home folder running wisp run acme dev">
         <div class="bar"><span /><span /><span /><em>~ (any folder)</em></div>
         <pre><span class="dim">~ $ </span>{{ typed }}<span v-if="shown === 0" class="caret">▍</span>
 <template v-if="shown > 0"><span class="dim">running</span> 🏢 Acme · <b>Dev</b>
@@ -152,7 +152,7 @@ const more = [
 
     <section class="wrap">
       <h2 class="center">Use cases</h2>
-      <p class="lead center-lead">Each is a pipeline you write once, or let <code>wisp init</code> draft, and name as you like. Then you run it from whatever folder you're in as <code>wisp &lt;workspace&gt; &lt;pipeline&gt;</code>, e.g. <code>wisp shop deploy</code> for the Deploy pipeline of your Shop project.</p>
+      <p class="lead center-lead">Each is a pipeline you write once, or let <code>wisp init</code> draft, and name as you like. Then you run it from whatever folder you're in as <code>wisp &lt;workspace&gt; &lt;pipeline&gt;</code>, e.g. <code>wisp run shop deploy</code> for the Deploy pipeline of your Shop project.</p>
       <p class="legend" aria-hidden="true">
         <span v-for="entry in kinds" :key="entry.kind" class="legend-item" :class="`k-${entry.kind}`">{{ entry.label }}</span>
       </p>
@@ -204,7 +204,7 @@ const more = [
       <div class="showcase-text">
         <p class="eyebrow">On a server</p>
         <h2>Your server's runbook, runnable.</h2>
-        <p class="lead">How to deploy, update and back up the app, written once next to it. Whoever SSHs in runs <code>wisp shop deploy</code> from any folder: it asks before it goes, and every run is kept. A backup from cron messages you when it fails, and what Wisp starts keeps running after you log out.</p>
+        <p class="lead">How to deploy, update and back up the app, written once next to it. Whoever SSHs in runs <code>wisp run shop deploy</code> from any folder: it asks before it goes, and every run is kept. A backup from cron messages you when it fails, and what Wisp starts keeps running after you log out.</p>
         <a class="more" href="/docs/use-cases#run-a-server">Server use cases →</a>
       </div>
       <Recording name="server" alt="wisp shop deploy, from the home folder: it asks where, asks before it goes, then builds and ships" />

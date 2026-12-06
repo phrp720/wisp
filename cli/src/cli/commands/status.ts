@@ -31,10 +31,10 @@ export async function status(options: { json?: boolean } = {}): Promise<void> {
       console.log();
       printPipelines(workspace, false, here.withheld, await listRuns());
       console.log();
-      console.log(dim(`Run one with \`wisp ${shortest(workspace.pipelines[0]!, workspace.pipelines, true)}\`, or \`wisp pick\` to choose.`));
+      console.log(dim(`Run one with \`wisp run ${shortest(workspace.pipelines[0]!, workspace.pipelines)}\`, or \`wisp pick\` to choose.`));
     } else {
       console.log();
-      console.log(noPipelinesLine(here, "No pipelines in this file yet. Add some, then `wisp <pipeline>`."));
+      console.log(noPipelinesLine(here, "No pipelines in this file yet. Add some, then `wisp run <pipeline>`."));
     }
 
     const trust = trustLine(here);
@@ -61,5 +61,5 @@ export async function status(options: { json?: boolean } = {}): Promise<void> {
   }
   for (const failure of unreadable) console.log(`${red("✗")} ${dim(tildify(failure.file))} ${failure.error}`);
   console.log();
-  console.log(dim("`wisp show <workspace>` lists its pipelines, `wisp <workspace> <pipeline>` runs one, `wisp pick` chooses."));
+  console.log(dim("`wisp show <workspace>` lists its pipelines, `wisp run <workspace> <pipeline>` runs one, `wisp pick` chooses."));
 }

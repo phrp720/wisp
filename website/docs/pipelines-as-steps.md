@@ -18,7 +18,7 @@ in a pipeline of their own, and run it from the others:
 }
 ```
 
-`wisp dev` starts the database, then the API. `wisp database` starts just the database.
+`wisp run dev` starts the database, then the API. `wisp run database` starts just the database.
 
 ## How it behaves
 
@@ -36,7 +36,7 @@ renames the steps that run it.
 To start another project's pipeline anyway, use a command:
 
 ```json
-{ "run": "wisp use ~/dev/infra/.wisp.json Database", "finishes": true }
+{ "run": "wisp run ~/dev/infra/.wisp.json Database", "finishes": true }
 ```
 
 ::: tip In the dashboard

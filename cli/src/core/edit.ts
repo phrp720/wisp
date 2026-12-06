@@ -372,15 +372,16 @@ export async function changePipeline(file: string, pipeline: string, change: (pi
   await save(path, { ...raw, pipelines: pipelines }, file);
 }
 
-export async function addPipeline(file: string, label: string): Promise<void> {
+export async function addPipeline(file: string, label: string, options: { slug?: string } = {}): Promise<void> {
   const name = label.trim();
   if (!name) throw new WispError("A pipeline needs a name", "INVALID_INPUT");
   const raw = await readRaw(file);
   if (findPipeline(raw, name) >= 0) throw new WispError(`There is already a pipeline called "${name}"`, "DUPLICATE_NAME");
   const existing = (raw["pipelines"] as RawPipeline[]) ?? [];
+  const slug = checkSlug(existing, options.slug ?? "");
   // A colour of its own, so it is told apart from its neighbours at a glance.
   const color = pickColor(existing.map((pipeline) => pipeline.color));
-  const pipelines = [...existing, { label: name, color, steps: [] }];
+  const pipelines = [...existing, { label: name, ...(slug && slug !== slugify(name) ? { slug } : {}), color, steps: [] }];
   await save(file, { ...raw, pipelines: pipelines }, file);
 }
 
@@ -404,13 +405,18 @@ export async function renamePipeline(file: string, pipeline: string, label: stri
   await save(path, { ...raw, pipelines: next }, file, options.keepTrust ?? true);
 }
 
-export async function setSlug(file: string, pipeline: string, slug: string): Promise<void> {
+function checkSlug(others: RawPipeline[], slug: string): string {
   const wanted = slug.trim();
-  if (wanted && !SLUG.test(wanted)) throw new WispError("A slug is lowercase letters, digits and hyphens, like dev-stack", "INVALID_INPUT");
-  const raw = await readRaw(file);
-  const others = ((raw["pipelines"] as RawPipeline[]) ?? []).filter((entry) => entry.label.toLowerCase() !== pipeline.toLowerCase());
+  if (!wanted) return "";
+  if (!SLUG.test(wanted)) throw new WispError("A slug is lowercase letters, digits and hyphens, like dev-stack", "INVALID_INPUT");
   const taken = others.find((entry) => (typeof entry["slug"] === "string" && entry["slug"] ? entry["slug"] : slugify(entry.label)) === wanted);
-  if (wanted && taken) throw new WispError(`"${taken.label}" already answers to ${wanted}`, "DUPLICATE_NAME");
+  if (taken) throw new WispError(`"${taken.label}" already answers to ${wanted}`, "DUPLICATE_NAME");
+  return wanted;
+}
+
+export async function setSlug(file: string, pipeline: string, slug: string): Promise<void> {
+  const raw = await readRaw(file);
+  const wanted = checkSlug(((raw["pipelines"] as RawPipeline[]) ?? []).filter((entry) => entry.label.toLowerCase() !== pipeline.toLowerCase()), slug);
   await changePipeline(file, pipeline, (current) => {
     const { slug: _slug, ...rest } = current;
     return wanted && wanted !== slugify(current.label) ? { ...rest, slug: wanted } : rest;

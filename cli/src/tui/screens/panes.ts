@@ -29,8 +29,8 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
 
   for (const run of runs) {
     const pipeline = run.pipeline;
-    const key = `${run.workspace}#${pipeline ?? ""}`;
-    add({ key, workspace: run.workspace, workspaceName: nameOf(run.workspace, run.workspaceName), ...(pipeline ? { pipeline } : {}), title: pipeline ?? "Not from a pipeline" }, { type: "run", run, group: key });
+    const key = `${run.workspace}#${pipeline ?? (run.agent ? `agent:${run.agent}` : "")}`;
+    add({ key, workspace: run.workspace, workspaceName: nameOf(run.workspace, run.workspaceName), ...(pipeline ? { pipeline } : {}), ...(!pipeline && run.agent ? { agent: run.agent } : {}), title: pipeline ?? "Not from a pipeline" }, { type: "run", run, group: key });
   }
   for (const container of containers) {
     // The pipeline whose compose step starts this file is the container's owner.
@@ -54,6 +54,7 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
     const latest = history.find((candidate) => candidate.workspace === group.workspace && !candidate.pipeline.endsWith(" (down)") && allSteps(candidate).some((step) => (step.pipeline ?? baseLabel(candidate.pipeline)) === group.pipeline));
     const caller = latest && baseLabel(latest.pipeline);
     if (!latest || !caller || caller === group.pipeline) continue;
+    if (takenDownSince(history, group.workspace, caller, latest)) continue;
     const key = `${group.workspace}#${caller}`;
     if (!groups.has(key)) groups.set(key, { group: { key, workspace: group.workspace, workspaceName: group.workspaceName, pipeline: caller, title: caller }, members: [] });
   }
@@ -61,9 +62,20 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
   for (const found of groups.values()) {
     found.members = pipeline(found.group, found.members, history);
     const from = found.members.find((member) => member.type === "step");
-    if (from?.type === "step" && baseLabel(from.entry.pipeline) === found.group.pipeline && from.entry.number) found.group.number = from.entry.number;
+    const live = found.members.find((member) => member.type === "run" && member.run.historyId);
+    const entry =
+      from?.type === "step"
+        ? from.entry
+        : live?.type === "run"
+          ? history.find((candidate) => candidate.id === live.run.historyId)
+          : undefined;
+    if (entry && baseLabel(entry.pipeline) === found.group.pipeline && entry.number) {
+      found.group.number = entry.number;
+      if (entry.agent) found.group.agent = entry.agent;
+    }
   }
   nestNeededPipelines(groups, history);
+  for (const found of groups.values()) found.members = dropFinishedNeeds(found.members);
 
   // Within a workspace, its pipelines by name, and what no pipeline started last.
   const ordered = [...groups.values()].sort(
@@ -73,6 +85,10 @@ export function groupPanes(head: PaneItem[], runs: RunStatus[], containers: Cont
       left.group.title.localeCompare(right.group.title),
   );
   return [...head, ...ordered.flatMap(({ group, members }) => [{ type: "group" as const, group }, ...members])];
+}
+
+function takenDownSince(history: HistoryEntry[], workspace: string, pipeline: string, run: HistoryEntry): boolean {
+  return history.some((candidate) => candidate.workspace === workspace && candidate.pipeline === `${pipeline} (down)` && Date.parse(candidate.startedAt) > Date.parse(run.startedAt));
 }
 
 /**
@@ -133,6 +149,17 @@ function nestNeededPipelines(groups: Map<string, { group: PaneGroup; members: Pa
     for (const neededKey of moved) groups.delete(neededKey);
     found.members = out;
   }
+}
+
+function dropFinishedNeeds(members: PaneItem[]): PaneItem[] {
+  const out = [...members];
+  for (let at = out.length - 1; at >= 0; at -= 1) {
+    const item = out[at] as PaneItem;
+    if (item.type !== "step" || item.step.kind !== "pipeline" || !item.via || item.step.state) continue;
+    if (depthOf(out[at + 1]) > depthOf(item)) continue;
+    out.splice(at, 1);
+  }
+  return out;
 }
 
 function trailOf(step: HistoryStep): string[] {
@@ -215,11 +242,11 @@ export function pipeline(group: PaneGroup, members: PaneItem[], history: History
  */
 export function filterPanes(items: PaneItem[], query: string, running?: string): PaneItem[] {
   if (!query.trim()) return items;
-  const textOf = (item: PaneItem): string[] =>
+  const textOf = (item: PaneItem): (string | undefined)[] =>
     item.type === "group"
-      ? [item.group.title, item.group.workspaceName]
+      ? [item.group.title, item.group.workspaceName, item.group.agent]
       : item.type === "run"
-        ? [item.run.label, item.run.command, item.run.workspaceName, item.run.alive ? "running" : endedAs(item.run)]
+        ? [item.run.label, item.run.command, item.run.workspaceName, item.run.alive ? "running" : endedAs(item.run), item.run.agent]
         : item.type === "container"
           ? [item.container.service, item.container.name, item.container.image, item.container.project, containerMood(item.container).word, "container"]
           : item.type === "step"
@@ -641,7 +668,7 @@ export function runDetails(run: RunStatus, reads: WorkspaceRead[], history: Hist
   );
   const restart = command?.restart ?? "off";
   rows.push({ label: "Restart", value: restarts.count > 0 ? `${restart}, restarted ${restarts.count}×` : restart, ...(restarts.count > 0 ? { color: TONE.busy } : {}) });
-  rows.push({ label: "Started", value: `${when(run.startedAt)}, ${since(run.startedAt)}${startedBy(run, history, undefined, true)}` });
+  rows.push({ label: "Started", value: `${when(run.startedAt)}, ${since(run.startedAt)}${startedBy(run, history, undefined, true)}${run.agent ? `, by ${run.agent}` : ""}` });
   rows.push({ label: "Runs in", value: run.kind === "window" ? (run.where ?? "a terminal window") : "the background" });
   if (run.log) rows.push({ label: "Output", value: tildify(run.log) });
   rows.push({ label: "Workspace", value: `${read?.workspace.name ?? run.workspaceName}  ${tildify(run.workspace)}` });

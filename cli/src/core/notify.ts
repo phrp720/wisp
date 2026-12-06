@@ -77,6 +77,8 @@ export function webhookProblem(url: string): string | undefined {
   return "https:// only, so the message and the secret in the address travel encrypted (http:// is fine to localhost)";
 }
 
+export const NOTIFY_WHEN = { failures: "when a run fails", changes: "when a pipeline starts failing or works again", all: "when any run ends", off: "never" } as const;
+
 export function maskWebhook(url: string): string {
   if (!URL.canParse(url)) return url;
   const target = new URL(url);

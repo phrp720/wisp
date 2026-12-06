@@ -57,7 +57,7 @@ export async function maybeProject(): Promise<WorkspaceRead | undefined> {
 }
 
 /**
- * What `wisp use <a> [b]` means.
+ * What `wisp run <a> [b]` means.
  *
  * Two words are a workspace and a pipeline. One word is a pipeline of the project you are
  * standing in, and only that: a pipeline of another project runs only when you name it.
@@ -82,7 +82,7 @@ export async function resolveRun(
         throw new WispError(
           `"${first}" matches several pipelines: ${candidates.map((candidate) => `${candidate.label} (${pipelineSlug(candidate)})`).join(", ")}`,
           "AMBIGUOUS",
-          `Use the full label in quotes, like \`wisp "${candidates[0]?.label}"\`, or give one of them a different "slug".`,
+          `Use the full label in quotes, like \`wisp run "${candidates[0]?.label}"\`, or give one of them a different "slug".`,
         );
       }
     }
@@ -108,12 +108,12 @@ async function noPipelineHere(word: string, here: WorkspaceRead | undefined): Pr
     ? `${here.workspace.name} has no pipeline called "${word}".`
     : `"${word}" is not a pipeline here: this folder has no ${PROJECT_FILE}.`;
   const next = [
-    close.length > 0 ? `Did you mean ${close.map((entry) => `\`wisp ${pipelineSlug(entry)}\``).join(", ")}?` : "",
+    close.length > 0 ? `Did you mean ${close.map((entry) => `\`wisp run ${pipelineSlug(entry)}\``).join(", ")}?` : "",
     workspace
       ? `${workspace.workspace.name} is a workspace: \`wisp show ${slugify(workspace.workspace.name)}\` lists its pipelines, \`wisp pick ${slugify(workspace.workspace.name)}\` picks one.`
       : "",
     elsewhere.length > 0
-      ? `Elsewhere: ${elsewhere.map((hit) => `\`wisp ${slugify(hit.read.workspace.name)} ${hit.slug}\``).join(", ")}.`
+      ? `Elsewhere: ${elsewhere.map((hit) => `\`wisp run ${slugify(hit.read.workspace.name)} ${hit.slug}\``).join(", ")}.`
       : "",
     close.length === 0 && !workspace && elsewhere.length === 0 && here && here.workspace.pipelines.length > 0
       ? `It has ${here.workspace.pipelines.map((entry) => pipelineSlug(entry)).join(", ")}.`

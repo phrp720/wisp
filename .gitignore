@@ -23,3 +23,6 @@ website/.wrangler/
 
 # The demo workspaces
 /demo/
+
+# Built from cli/src/web/client by `pnpm web` (and build, dev, typecheck, test)
+cli/src/web/page.generated.ts

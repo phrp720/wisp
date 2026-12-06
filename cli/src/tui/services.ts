@@ -13,7 +13,7 @@ import { containerAction, containerLogs, containerStats, composeContainers, Dock
 import { describe as describeError } from "../core/errors.js";
 import { PROJECT_FILE, checkProject, findProjectFile } from "../core/project/index.js";
 import { pipelines as draftPipelines, draftProject, writeProjectDraft } from "../core/init/scaffold.js";
-import { downPipeline, inputsFor, planRetry, questionsFor, resolvePipeline, runPlan, switchToWorkspace } from "../core/run/index.js";
+import { alreadyRunning, downPipeline, inputsFor, planRetry, questionsFor, resolvePipeline, runPlan, switchToWorkspace } from "../core/run/index.js";
 import { forgetHistory, listHistory } from "../core/history.js";
 import { changesSinceTrust, trustProject } from "../core/trust.js";
 import { which } from "../core/system/which.js";
@@ -86,6 +86,7 @@ export function realServices(hooks: { suspend: () => void; resume: () => void })
 
     planRetry: (read, entry) => planRetry(read.workspace, entry),
     questions: (read, pipeline, values = {}) => questionsFor(read.workspace, resolvePipeline(read.workspace, pipeline), values),
+    alreadyRunning: (read, pipeline) => alreadyRunning(read.workspace, pipeline),
     inputs: (read, pipeline) => inputsFor(read.workspace, resolvePipeline(read.workspace, pipeline)),
 
     down: (read, pipeline, options = {}) =>

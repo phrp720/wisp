@@ -7,6 +7,8 @@ export default defineConfig({
     // process and can point Wisp at its own temp directory without racing the others.
     isolate: true,
     env: { WISP_NOTIFY: "off" },
+    setupFiles: ["tests/support/setup.ts"],
+    globalSetup: ["tests/support/global.ts"],
     testTimeout: 15000,
     retry: process.env["CI"] ? 2 : 0,
   },

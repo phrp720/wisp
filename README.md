@@ -58,7 +58,7 @@ workspace. Steps start together unless they say what they wait for:
 }
 ```
 
-`wisp acme dev` runs it from any folder; inside the project, `wisp dev` is enough. A step runs
+`wisp run acme dev` runs it from any folder; inside the project, `wisp run dev` is enough. A step runs
 a command, starts Docker services, waits for a port or a website, runs another pipeline, or
 opens a link, a folder, a file or an app. `wisp init` drafts pipelines from what the project
 already has, and the dashboard edits them through forms.
@@ -99,10 +99,10 @@ Windows without Node: [Releases](https://github.com/phrp720/wisp/releases) has a
 
 ```bash
 cd ~/dev/acme
-wisp init      # suggests pipelines from what the project has; keep the ones you want
-wisp trust     # read what it would run, then allow it
-wisp acme dev  # run one, from any folder
-wisp           # the dashboard
+wisp init          # suggests pipelines from what the project has; keep the ones you want
+wisp trust         # read what it would run, then allow it
+wisp run acme dev  # run one, from any folder
+wisp               # the dashboard
 ```
 
 ## Development

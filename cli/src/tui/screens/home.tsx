@@ -313,7 +313,7 @@ function PipelineDetails(props: {
   const together = !hasEdges(nodes) && pipeline.steps.every((step) => step.kind !== "pipeline") ? nodes.length : 0;
   const needs = flow(read, pipeline);
   const neededBy = usedBy(read, pipeline);
-  const typed = here ? shortest(pipeline, workspace.pipelines, true) : `${slugify(workspace.name)} ${shortest(pipeline, workspace.pipelines)}`;
+  const typed = here ? shortest(pipeline, workspace.pipelines) : `${slugify(workspace.name)} ${shortest(pipeline, workspace.pipelines)}`;
 
   const problemLines = problems.length > 0 ? problems.reduce((sum, problem) => sum + 1 + (problem.hint ? 1 : 0), 0) + 1 : 0;
   const above = (full ? 1 + notes.length + (needs.length > 1 ? 1 : 0) + 2 : notes.length + 1) + problemLines;
@@ -403,7 +403,7 @@ function PipelineDetails(props: {
           <Text dimColor wrap="truncate-end">{facts}</Text>
           <Text wrap="truncate-end">
             <Text dimColor>from a terminal: </Text>
-            <Text color="cyan">{`wisp ${typed}`}</Text>
+            <Text color="cyan">{`wisp run ${typed}`}</Text>
           </Text>
         </>
       ) : null}

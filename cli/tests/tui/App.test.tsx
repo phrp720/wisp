@@ -59,13 +59,13 @@ describe("the TUI", () => {
       expect(frame.slice(list, details)).toContain("╰");
       expect(frame).toMatch(/When you run it, (it will|these \d+ run at the same time):/);
       expect(frame).toContain("never run yet");
-      expect(frame).toContain("from a terminal: wisp api");
+      expect(frame).toContain("from a terminal: wisp run api");
     });
     await tick();
     app.stdin.write("j");
     await tick();
     await eventually(() => expect(app.lastFrame()).toContain("⚡ Work on web"));
-    await eventually(() => expect(app.lastFrame()).toContain("from a terminal: wisp web"));
+    await eventually(() => expect(app.lastFrame()).toContain("from a terminal: wisp run web"));
   });
 
   it("keeps one box on a short terminal", async () => {

@@ -1,7 +1,6 @@
 import { installedEditors } from "../../core/system/editors.js";
 import { currentOS } from "../../core/paths.js";
 import { listRuns } from "../../core/system/processes.js";
-import { matchPipeline } from "../../core/run/index.js";
 import type { Workspace, WorkspaceRead } from "../../core/types.js";
 import { matchWorkspace, slugify, pipelineSlug } from "../../core/workspaces.js";
 import { getPlatform } from "../../platform/index.js";
@@ -37,7 +36,7 @@ export const SHELLS = ["zsh", "bash", "fish"];
 
 /**
  * The suggestions for the last of `words`, the one being typed. `words` are what follows
- * `wisp` on the line, so `["payments-service", "se"]` asks for that workspace's pipelines.
+ * `wisp` on the line, so `["run", "payments-service", "se"]` asks for that workspace's pipelines.
  *
  * Pipelines and workspaces are offered as slugs ("work-on-api"), which need no quoting and
  * which Wisp matches like their names.
@@ -48,17 +47,15 @@ export async function complete(words: string[], sources: CompletionSources = SOU
   const first = before[0];
   const command = first ? findCommand(first) : undefined;
 
-  if (current.startsWith("-")) return keep(optionsOf(command ?? findCommand("use")), current);
+  if (current.startsWith("-")) return command ? keep(optionsOf(command), current) : [];
 
   const candidates = await (async (): Promise<Candidate[]> => {
-    if (!first) return [...commands(), ...(await herepipelines(sources)), ...(await workspaceSlugs(sources))];
-
-    // `wisp <name> …`: a pipeline here takes nothing more; a workspace takes one of its pipelines.
-    if (!command) return before.length === 1 ? await pipelinesOfNamed(first, sources) : [];
+    if (!first) return commands();
+    if (!command) return [];
 
     const position = before.length;
     switch (command.name) {
-      case "use":
+      case "run":
       case "down":
       case "restart":
         if (position === 1) return [...(await herepipelines(sources)), ...(await workspaceSlugs(sources))];
@@ -143,13 +140,6 @@ async function workspaceSlugs(sources: CompletionSources): Promise<Candidate[]> 
 
 async function workspaceNamed(name: string, sources: CompletionSources): Promise<Workspace | undefined> {
   return matchWorkspace(name, await sources.workspaces()).match?.workspace;
-}
-
-/** After `wisp <name>`: nothing when it is a pipeline here, that workspace's pipelines when it is one. */
-async function pipelinesOfNamed(name: string, sources: CompletionSources): Promise<Candidate[]> {
-  const here = await sources.here();
-  if (here && matchPipeline(here.workspace, name).pipeline) return [];
-  return pipelinesOf(await workspaceNamed(name, sources));
 }
 
 function keep(candidates: Candidate[], typed: string): Candidate[] {

@@ -59,10 +59,10 @@ Yes, for zsh, bash and fish: `wisp completion --install`, then open a new termin
 
 ## Running things
 
-::: details How does Wisp read `wisp <name>`?
-One word is a pipeline of the project you're in: `wisp dev` runs *Dev*. Two words are a
-workspace and its pipeline, from any folder: `wisp acme dev`. A word has to be a whole word of the
-name or its slug, so `wisp doc` never runs "Documentation" by surprise.
+::: details How does Wisp read `wisp run <name>`?
+One word is a pipeline of the project you're in: `wisp run dev` runs *Dev*. Two words are a
+workspace and its pipeline, from any folder: `wisp run acme dev`. A word has to be a whole word of the
+name or its slug, so `wisp run doc` never runs "Documentation" by surprise.
 
 → [How Wisp reads a name](./running-pipelines#how-wisp-reads-a-name)
 :::
@@ -103,7 +103,7 @@ together stays under 500 MB, the oldest going first. `wisp ps --clear` and
 ## Servers
 
 ::: details Can I use it on a server?
-Yes: SSH in and run `wisp shop deploy`, `wisp ps` or `wisp logs app -f` from whatever folder
+Yes: SSH in and run `wisp run shop deploy`, `wisp ps` or `wisp logs app -f` from whatever folder
 you land in.
 Install Wisp there, then run a pipeline once or `wisp scan /srv` so it knows where things are.
 

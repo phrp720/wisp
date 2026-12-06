@@ -4,8 +4,8 @@ What Wisp is for, each with a pipeline to copy. Put it in the project's `.wisp.j
 a [personal workspace](./workspaces#personal-workspaces) when it belongs to no repository.
 
 The names are yours. Wisp has no built-in `dev` or `deploy`: you run a pipeline from any
-folder as `wisp <workspace> <pipeline>`, so `wisp acme dev` runs the *Dev* pipeline of the
-*Acme* project. Inside the project, `wisp dev` is enough.
+folder as `wisp run <workspace> <pipeline>`, so `wisp run acme dev` runs the *Dev* pipeline of the
+*Acme* project. Inside the project, `wisp run dev` is enough.
 
 <UseCases />
 
@@ -32,8 +32,8 @@ forget to stop.
 }
 ```
 
-`wisp dev` in the project, or `wisp acme dev` from anywhere. Run it again and what's already
-up is left alone. `wisp down dev` stops all of it, child processes included, and
+`wisp run dev` in the project, or `wisp run acme dev` from anywhere. Run it again and Wisp asks
+whether to restart it; from a script, what's already up is left alone. `wisp down dev` stops all of it, child processes included, and
 `wisp logs api -f` follows one.
 
 ### Servers that come back
@@ -84,7 +84,7 @@ run kept like CI keeps it.
 ```
 
 `wisp hook pre-push verify` runs it on every `git push`, and a failure stops the push. After
-a fix, `wisp verify --retry` runs only what failed. Every run is in History, with its commit
+a fix, `wisp run verify --retry` runs only what failed. Every run is in History, with its commit
 and each step's output.
 
 ## Release and deploy
@@ -109,7 +109,7 @@ It asks where, then asks once more before it goes. The checks run first, as a st
 }
 ```
 
-`wisp deploy` asks both. From CI or a script: `wisp deploy --input env=production --yes`.
+`wisp run deploy` asks both. From CI or a script: `wisp run deploy --input env=production --yes`.
 
 <Recording name="server" alt="wisp shop deploy, from the home folder: it asks where, asks before it goes, then builds and ships" />
 
@@ -163,7 +163,7 @@ disconnect.
 }
 ```
 
-`wisp shop update`. If the pull changes the `.wisp.json` itself, the next run waits for
+`wisp run shop update`. If the pull changes the `.wisp.json` itself, the next run waits for
 `wisp trust`: a changed file never runs unread.
 
 ### Keep an app running, without writing a service
@@ -178,12 +178,12 @@ disconnect.
 }
 ```
 
-`wisp shop app` starts it, `wisp ps` shows its uptime and restarts, `wisp logs app -f`
+`wisp run shop app` starts it, `wisp ps` shows its uptime and restarts, `wisp logs app -f`
 follows it, `wisp restart shop app` restarts it. To start it when the machine boots, in
 `crontab -e`:
 
 ```
-@reboot wisp use /srv/shop/.wisp.json App
+@reboot wisp run /srv/shop/.wisp.json App
 ```
 
 ## Scheduled jobs
@@ -206,7 +206,7 @@ every run is kept, a hung job is stopped, and a failure sends you a message.
 In `crontab -e`, and once, where to send a failure:
 
 ```
-0 3 * * * wisp use /srv/shop/.wisp.json Backup
+0 3 * * * wisp run /srv/shop/.wisp.json Backup
 ```
 
 ```bash
@@ -232,7 +232,7 @@ Each step runs even if another fails, and the run still says what failed.
 ```
 
 ```
-0 4 * * 0 wisp use /srv/shop/.wisp.json Cleanup
+0 4 * * 0 wisp run /srv/shop/.wisp.json Cleanup
 ```
 
 ### Uptime checks
@@ -256,7 +256,7 @@ wisp notify add https://hooks.slack.com/services/... shop
 ```
 
 ```
-*/5 * * * * wisp use /srv/shop/.wisp.json "Check shop"
+*/5 * * * * wisp run /srv/shop/.wisp.json "Check shop"
 ```
 
 The message says which check failed and why, like `at site: it answered 502`. Run it on the
@@ -288,7 +288,7 @@ Keeps an SSH tunnel open, and opens it again if it drops.
 }
 ```
 
-`wisp homelab tunnel` opens it, ready when the command returns. `wisp down homelab tunnel`
+`wisp run homelab tunnel` opens it, ready when the command returns. `wisp down homelab tunnel`
 closes it.
 
 ### Back up your photos
@@ -305,7 +305,7 @@ To the NAS first, then a copy offsite, each allowed two hours:
 }
 ```
 
-`wisp homelab photos`, or every Sunday from cron: `0 2 * * 0 wisp homelab photos`.
+`wisp run homelab photos`, or every Sunday from cron: `0 2 * * 0 wisp run homelab photos`.
 
 ### Several projects at once
 
@@ -316,8 +316,8 @@ several projects together, run them as commands:
 {
   "label": "Work",
   "steps": [
-    { "run": "wisp use ~/dev/acme/.wisp.json Dev", "finishes": true },
-    { "run": "wisp use ~/dev/shop/.wisp.json Storefront", "finishes": true },
+    { "run": "wisp run ~/dev/acme/.wisp.json Dev", "finishes": true },
+    { "run": "wisp run ~/dev/shop/.wisp.json Storefront", "finishes": true },
     { "app": "Slack" }
   ]
 }

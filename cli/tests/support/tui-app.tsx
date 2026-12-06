@@ -52,6 +52,7 @@ export function services(overrides: Partial<Services> = {}, library: Library = {
     containerAction: async () => undefined,
     planRetry: async () => [],
     questions: async () => [],
+    alreadyRunning: async (_read, pipeline) => ({ pipeline, up: [], fullyUp: false }),
     inputs: async () => [],
     suggestSetup: async () => undefined,
     declineSetup: async () => undefined,

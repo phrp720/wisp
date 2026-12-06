@@ -47,6 +47,7 @@ export const ps: CommandDef<{ all?: boolean; clear?: boolean; json?: boolean }> 
     }
 
     // A table, as a process manager shows one: what it is, how it is, for how long.
+    const byAgent = shown.some((run) => run.agent);
     const rows = shown.map((run, at) => {
       const count = restarts[at]?.restarts ?? 0;
       return [
@@ -65,9 +66,10 @@ export const ps: CommandDef<{ all?: boolean; clear?: boolean; json?: boolean }> 
         run.alive ? ago(run.startedAt) : "",
         count > 0 ? yellow(`${count}×`) : dim("–"),
         run.kind === "window" ? dim(run.where ?? "window") : dim("background"),
+        ...(byAgent ? [run.agent ?? dim("you")] : []),
       ];
     });
-    printTable(["STATUS", "ID", "NAME", "WORKSPACE", "UP", "RESTARTS", "WHERE"], rows);
+    printTable(["STATUS", "ID", "NAME", "WORKSPACE", "UP", "RESTARTS", "WHERE", ...(byAgent ? ["BY"] : [])], rows);
     for (const run of shown.filter((candidate) => candidate.alive && candidate.waiting)) {
       console.log(yellow(`\n! ${run.label} is waiting for an answer: "${run.waiting}"`));
       console.log(dim("  It can't get one in the background: give it a flag like --yes, or run it in a window: --window"));

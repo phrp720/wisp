@@ -120,6 +120,7 @@ export function PanesPanel(props: {
         <Text>
           {entry.group.pipeline ? `${glyphs.pipeline}${entry.group.title}` : entry.group.title}
           {number ? <Text dimColor bold={false}>{` #${number}`}</Text> : null}
+          {entry.group.agent ? <Text color={TONE.accent} bold={false}>{` ${glyphs.spark} ${entry.group.agent}`}</Text> : null}
           {folds(entry)}
         </Text>,
         state.text,

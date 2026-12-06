@@ -119,11 +119,44 @@ describe("the Running list", () => {
     expect(titles(items)).toEqual(["group Up", " step Services", "  container postgres", " step Web", "  run web"]);
   });
 
+  it("leaves out a needed pipeline once it finished and left nothing running", () => {
+    const tryIt = interpret(
+      {
+        main: {
+          name: "Shop",
+          pipelines: [
+            { label: "Make", steps: [{ run: "pnpm build", label: "build", finishes: true }] },
+            { label: "Try", steps: [{ pipeline: "Make" }, { run: "pnpm watch", label: "watch", after: "Make" }] },
+          ],
+        },
+      },
+      { file, personal: false, trust: "trusted", os: "darwin" },
+    );
+    const tryRun = entry(
+      "Try",
+      [
+        { kind: "command", label: "build", value: "pnpm build", ok: true, durationMs: 9000, pipeline: "Make", finishes: true, log: "/logs/1.log" },
+        { kind: "command", label: "watch", value: "pnpm watch", ok: true, durationMs: 1500 },
+      ],
+      "2026-11-18T10:00:00Z",
+    );
+    const watch = { ...web, label: "watch", command: "pnpm watch", pipeline: "Try" } as RunStatus;
+    expect(titles(groupPanes([], [watch], [], [tryIt], [tryRun]))).toEqual(["group Try", " run watch"]);
+    const going: HistoryEntry = { ...tryRun, ok: false, running: true, steps: [], total: 2, pending: [{ ...(tryRun.steps[0] as HistoryEntry["steps"][number]), running: true }] };
+    expect(titles(groupPanes([], [watch], [], [tryIt], [going]))).toContain(" step Make");
+  });
+
   it("keeps a needed pipeline in its own group once it has been run on its own since", () => {
     const servicesRun = entry("Services", [{ kind: "compose", label: "postgres", value: "compose.yaml", ok: true, durationMs: 9000 }], "2026-11-18T11:00:00Z");
     const items = groupPanes([], [web], [postgres], [shop], [servicesRun, workRun]);
     expect(titles(items)).toContain("group Services");
     expect(titles(items)).toContain("group Work on shop");
+  });
+
+  it("doesn't put a needed pipeline under a run that was taken down since", () => {
+    const down = entry("Work on shop (down)", [{ kind: "compose", label: "postgres", value: "compose.yaml", ok: true, durationMs: 400, pipeline: "Services" }], "2026-11-18T11:00:00Z");
+    const items = groupPanes([], [], [postgres], [shop], [down, workRun]);
+    expect(titles(items)).toEqual(["group Services", " container postgres"]);
   });
 });
 
@@ -269,5 +302,18 @@ describe("folding the Running list", () => {
     const container = items.findIndex((item) => item.type === "container");
     expect(parentOf(items, container)).toBe(services);
     expect(items[parentOf(items, services)]?.type).toBe("group");
+  });
+});
+
+describe("commands an agent ran on its own", () => {
+  it("sit in a group of their own, named for the agent, apart from yours", () => {
+    const mine = { ...web, id: "m1", label: "notes", pipeline: undefined };
+    const its = { ...web, id: "a1", label: "vitest", pipeline: undefined, agent: "Claude Code" };
+    const items = groupPanes([], [mine, its] as RunStatus[], [], [shop], []);
+    const groups = items.flatMap((item) => (item.type === "group" ? [item.group] : []));
+    expect(groups.map((group) => [group.title, group.agent])).toEqual(expect.arrayContaining([["Not from a pipeline", undefined], ["Not from a pipeline", "Claude Code"]]));
+    const agentKey = groups.find((group) => group.agent)?.key;
+    expect(items.filter((item) => item.type === "run" && item.group === agentKey).map((item) => item.type === "run" && item.run.label)).toEqual(["vitest"]);
+    expect(filterPanes(items, "claude").some((item) => item.type === "run" && item.run.label === "vitest")).toBe(true);
   });
 });

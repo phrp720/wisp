@@ -812,3 +812,53 @@ describe("the output beside the Running list", () => {
     await eventually(() => expect(app.lastFrame()).not.toContain("database system is ready"));
   });
 });
+
+describe("running a pipeline that is already up", () => {
+  const up = async (_read: WorkspaceRead, pipeline: string) => ({ pipeline, up: ["api"], fullyUp: true });
+
+  it("asks first, and leaves it running unless you choose to restart", async () => {
+    const run = vi.fn(services().run);
+    const down = vi.fn(services().down);
+    const app = await open(services({ run, down, alreadyRunning: up }));
+    app.stdin.write("\r");
+    await eventually(() => expect(app.lastFrame()).toContain("Work on api is already up: api"));
+    expect(app.lastFrame()).toContain("Restart it");
+    await tick();
+    app.stdin.write("\r");
+    await eventually(() => expect(app.lastFrame()).toContain("Left Work on api running"));
+    expect(run).not.toHaveBeenCalled();
+    expect(down).not.toHaveBeenCalled();
+  });
+
+  it("restarts it: stops it and what it needs, then runs it", async () => {
+    const run = vi.fn(services().run);
+    const down = vi.fn(services().down);
+    const app = await open(services({ run, down, alreadyRunning: up }));
+    app.stdin.write("\r");
+    await eventually(() => expect(app.lastFrame()).toContain("is already up"));
+    await tick();
+    app.stdin.write("y");
+    await eventually(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(down).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ label: "Work on api" }), { deps: true });
+  });
+
+  it("says a run in progress is still running", async () => {
+    const app = await open(services({ alreadyRunning: async (_read, pipeline) => ({ pipeline, up: [], fullyUp: false, inProgress: { number: 3 } as HistoryEntry }) }));
+    app.stdin.write("\r");
+    await eventually(() => expect(app.lastFrame()).toContain("Work on api is still running (run #3)"));
+  });
+});
+
+describe("what an agent started", () => {
+  it("says which agent started a pipeline's run, beside its number, and finds it by name", async () => {
+    const shop = read("/dev/shop/.wisp.json", { name: "Shop", pipelines: [{ label: "Up", steps: [{ run: "vite", label: "web" }] }] });
+    const started = new Date().toISOString();
+    const web = { id: "webwebwebweb", kind: "background", label: "web", command: "vite", workspace: shop.workspace.file, workspaceName: "Shop", asset: "command:web", pipeline: "Up", pid: 1, startedAt: started, log: "/tmp/web.log", alive: true, agent: "Claude Code", historyId: "up1" } as RunStatus;
+    const up: HistoryEntry = { id: "up1", workspace: shop.workspace.file, workspaceName: "Shop", pipeline: "Up", number: 2, startedAt: started, finishedAt: started, ok: true, agent: "Claude Code", steps: [{ kind: "command", label: "web", value: "vite", ok: true, durationMs: 500 }] };
+    const app = await open(services({ runs: async () => [web], history: async () => [up] }, { reads: [shop], here: shop.workspace.file, unreadable: [] }));
+    app.stdin.write("2");
+    await eventually(() => expect(app.lastFrame()).toContain("⚡ Up #2 ✦ Claude"));
+    app.stdin.write("]");
+    await eventually(() => expect(app.lastFrame()).toMatch(/Started .*, by Claude Code/));
+  });
+});
