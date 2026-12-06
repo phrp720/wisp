@@ -51,7 +51,7 @@ and `--retry` picks up from the step that was cut off.
 ## Retry what failed
 
 ```bash
-wisp verify --retry
+wisp run verify --retry
 ```
 
 Runs the step that failed and what comes after it, not the steps that already passed, with

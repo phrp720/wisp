@@ -8,10 +8,12 @@ scripts and agents.
 | Command | |
 |---|---|
 | `wisp` | the dashboard; without a terminal, what this project can run |
-| `wisp <pipeline>` | run a pipeline of the project you're in |
-| `wisp <workspace> <pipeline>` | run a pipeline of any workspace, from any folder |
+| `wisp run <pipeline>` | run a pipeline of the project you're in |
+| `wisp run <workspace> <pipeline>` | run a pipeline of any workspace, from any folder |
 | `wisp pick [workspace]` | choose a pipeline from a list and run it |
-| `wisp use <file> <pipeline>` | run a pipeline of a file by its path, for cron and scripts |
+| `wisp run <file> <pipeline>` | run a pipeline of a file by its path, for cron and scripts |
+| `wisp ui` | the web dashboard in your browser: pipelines with their diagrams, run history and timelines, what's running with live logs; run, restart, stop, check, trust and edit from there (trust and editing only when you started it from your own terminal) |
+| `wisp exec -- <command>` | run one command that's in no pipeline, and keep its output and result in History; `-d` runs it in the background, where Running shows it |
 | `wisp down <pipeline>` | stop what it started, then run its `down` steps; `--deps` for the pipelines it ran too |
 | `wisp restart <pipeline>` | down, then up again |
 | `wisp status` | what this project can run, as plain text |

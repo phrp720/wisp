@@ -70,6 +70,7 @@ export async function runPlan(
   const sideways = alongsideOthers(waitsOn, inlineAt);
   const width = Math.max(0, ...steps.filter((_step, at) => sideways.has(at)).map((step) => step.target.label.length));
   const runningLogs = new Map<number, string>();
+  const beganAt = new Map<number, number>();
   const stageAt = stagesOf(steps);
   let halted: string | undefined;
   const base = options.label.replace(/ \((retry|down)\)$/, "");
@@ -83,8 +84,9 @@ export async function runPlan(
     const owner = steps[at]?.pipeline;
     const via = steps[at]?.via ?? [];
     const waits = waitsOn[at] ?? [];
+    const began = beganAt.get(at);
     const nested = owner && owner !== base;
-    return { ...toHistoryStep(result), stage: stageAt[at] ?? 1, at, ...(waits.length > 0 ? { waits } : {}), ...(nested ? { pipeline: owner } : {}), ...(nested && via.length > 1 ? { via } : {}) };
+    return { ...toHistoryStep(result), stage: stageAt[at] ?? 1, at, ...(waits.length > 0 ? { waits } : {}), ...(nested ? { pipeline: owner } : {}), ...(nested && via.length > 1 ? { via } : {}), ...(began !== undefined ? { offsetMs: began - startedAt.getTime() } : {}) };
   };
   const entry = (done: { ok: boolean; running: boolean }): HistoryEntry => ({
     id: historyId as string,
@@ -92,6 +94,7 @@ export async function runPlan(
     workspaceName: workspace.name,
     pipeline: options.label,
     ...(options.trigger ? { trigger: options.trigger } : {}),
+    ...(options.agent ? { agent: options.agent } : {}),
     ...(inputs ? { inputs } : {}),
     startedAt: startedAt.toISOString(),
     finishedAt: new Date().toISOString(),
@@ -122,6 +125,7 @@ export async function runPlan(
   const start = (at: number) => {
     const step = steps[at] as PlannedStep;
     const run = async () => {
+      beganAt.set(at, Date.now());
       const inline = inlineAt[at] as boolean;
       if (inline && historyId) runningLogs.set(at, stepLogFile(historyId, at));
       if (record && historyId) await save(entry({ ok: false, running: true }));

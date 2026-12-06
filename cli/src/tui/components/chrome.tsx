@@ -104,6 +104,7 @@ export function Footer({ view, message, notice, hint, columns = 0 }: { view: Vie
       ? `Its file and pipelines go; what it started keeps running · ${ASK_KEYS}`
       : `Deletes ${view.kind === "delete-workspace" ? tildify(view.file) : ".wisp.json"} for good; what it started keeps running · ${ASK_KEYS}`,
     "stop-pipeline": "",
+    "already-running": "",
     settings: "",
     setup: "",
     search: "type to search · ↑↓ choose · ⏎ run · esc back",

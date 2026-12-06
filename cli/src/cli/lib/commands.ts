@@ -1,6 +1,7 @@
 import { check } from "../commands/check.js";
 import { completion } from "../commands/completion.js";
 import { doctor } from "../commands/doctor.js";
+import { exec } from "../commands/exec.js";
 import { init } from "../commands/init.js";
 import { down, history, hook, restart } from "../commands/lifecycle.js";
 import { list } from "../commands/list.js";
@@ -12,6 +13,7 @@ import { notify, openWith } from "../commands/settings.js";
 import { show } from "../commands/show.js";
 import { spec } from "../commands/spec.js";
 import { trust } from "../commands/trust.js";
+import { ui } from "../commands/ui.js";
 import { use } from "../commands/use.js";
 import type { CommandDef } from "./define.js";
 
@@ -21,10 +23,12 @@ import type { CommandDef } from "./define.js";
  */
 export const COMMANDS: CommandDef<never>[] = [
   { ...use, group: "everyday" },
+  exec,
   { ...pick, group: "everyday" },
   { ...init, group: "everyday" },
   { ...trust, group: "everyday" },
   { ...list, group: "everyday" },
+  ui,
   down,
   restart,
   history,

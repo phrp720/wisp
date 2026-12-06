@@ -9,7 +9,8 @@ import type { NotifyChoice, Services } from "../model.js";
 import { useMouse, useRefs } from "../terminal/mouse.js";
 import { TONE } from "../terminal/tones.js";
 
-export const WHEN = { failures: "when a run fails", changes: "when a pipeline starts failing or works again", all: "when any run ends", off: "never" } as const;
+export { NOTIFY_WHEN as WHEN } from "../../core/notify.js";
+import { NOTIFY_WHEN as WHEN } from "../../core/notify.js";
 
 const MOST_AT_ONCE = 8;
 

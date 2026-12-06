@@ -55,4 +55,7 @@ export interface Platform {
   };
 
   notify?(title: string, message: string): Promise<void>;
+
+  /** Ask for a folder or a file with the system's own chooser, starting in `from`; nothing when the person cancels. */
+  choosePath?(kind: "folder" | "file", prompt: string, from?: string): Promise<string | undefined>;
 }

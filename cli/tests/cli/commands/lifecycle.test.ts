@@ -68,6 +68,18 @@ describe("wisp history", () => {
     expect(steps[0]?.output).toBeUndefined();
     expect(steps[1]?.output).toBe("building\nTypeError: x is undefined");
   });
+  it("says which agent started a run, in the list and in its details", async () => {
+    await recordHistory({ ...run("abc111abc111", "Check", file), agent: "Claude Code" });
+    vi.spyOn(process, "cwd").mockReturnValue(dir);
+    await history.run(["abc111"], {});
+    expect(printed.join("\n")).toContain("by Claude Code");
+    printed.length = 0;
+    await history.run([], {});
+    expect(printed.join("\n")).toContain("by Claude Code");
+    printed.length = 0;
+    await history.run(["abc111"], { json: true });
+    expect(JSON.parse(printed.join("\n")).agent).toBe("Claude Code");
+  });
   it("shows the values a run was given", async () => {
     await recordHistory({ ...run("eee111eee111", "Check", file), inputs: { env: "staging", tag: "v2" } });
     vi.spyOn(process, "cwd").mockReturnValue(dir);
@@ -129,7 +141,7 @@ describe("wisp hook", () => {
     } finally {
       process.chdir(before);
     }
-    expect(await readFile(join(dir, ".git", "hooks", "pre-push"), "utf8")).toMatch(/wisp use '.*' 'Ship' --yes\n/);
+    expect(await readFile(join(dir, ".git", "hooks", "pre-push"), "utf8")).toMatch(/wisp run '.*' 'Ship' --yes\n/);
     expect(printed.join("\n")).toContain("it asks before it runs (Ship it?); from the hook it runs without asking");
     expect(printed.join("\n")).toContain("a hook can't answer env: give it a default, or the pre-push stops");
   });

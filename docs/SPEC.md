@@ -4,7 +4,7 @@ Wisp runs pipelines on the machine it is installed on, a laptop or a server. A
 `.wisp.json` in a project lists **pipelines**: each is a list of steps (shell commands,
 Docker services, waits, other pipelines, and links, folders, files and apps to open) that
 start together unless they name what they wait for with `after`.
-`wisp <workspace> <pipeline>` runs one from any folder. Wisp keeps track of what it
+`wisp run <workspace> <pipeline>` runs one from any folder. Wisp keeps track of what it
 started and keeps every run.
 
 ## Files
@@ -74,7 +74,7 @@ starts once all of them have finished. Anything that must happen in order needs 
   steps run it, and what is already running is left alone.
 - A pipeline step names a pipeline of the same file only, so renaming one renames the steps that
   run it. To start another project, use a command:
-  `{ "run": "wisp use ~/dev/infra/.wisp.json Database", "finishes": true }`.
+  `{ "run": "wisp run ~/dev/infra/.wisp.json Database", "finishes": true }`.
 - A `after` naming no step of the pipeline, a label two steps share, or steps that wait for
   each other make the pipeline refuse to run, with the reason (`wisp check` shows it).
 - Steps that run at the same time print their output line by line, each line prefixed with
@@ -98,6 +98,11 @@ build, a backup, a deploy. One pipeline can mix both:
   timeout"). Without one, Wisp waits as long as it takes. A command that keeps running takes
   no timeout (`wisp check` warns).
 - A command that keeps running is never started twice; one that finishes runs every time.
+- A pipeline is never run on top of itself. While a run of it is in progress, `wisp run` without a
+  terminal (or with `--json` or `--yes`) fails with `ALREADY_RUNNING`; at a terminal it asks whether
+  to restart it. When everything it keeps running is already up, a terminal asks the same, and a
+  script runs it as usual (what is up is left alone). `--restart` stops it, and the pipelines it
+  needs, then runs it fresh.
 - Every run is in `wisp history`, with each step's duration and output, from the moment
   it starts. Until it ends it has `"running": true`, and `pending` lists the steps not
   done yet; the ones in progress have `"running": true` and a `log` that fills as it goes.
@@ -214,9 +219,11 @@ to approve it.**
 |---|---|
 | `wisp` | at a terminal, the TUI; without one (pipes, scripts, agents), what this project can run |
 | `wisp status [--json]` · `wisp --json` | what this project can run, as text even at a terminal; `--json` prints `{ project, workspaces }`: `project` as `wisp show --json` prints it (`null` outside a project), `workspaces` as `wisp list --json` does |
-| `wisp <pipeline>` | run a pipeline of this project, and only this project, by its label, slug or a whole word of it. Not a pipeline here: exit 1, `NO_PIPELINE`, and the message names what to type. Ambiguous: exit 1, `AMBIGUOUS` |
-| `wisp <workspace> <pipeline>` | run a pipeline of any known workspace, from any folder |
-| `wisp use <file> <pipeline>` | run a pipeline of a workspace file by path, for cron and scripts. `use` is implied above; say it for a pipeline named like a command (`wisp use list`) |
+| `wisp run <pipeline>` | run a pipeline of this project, and only this project, by its label, slug or a whole word of it. Not a pipeline here: exit 1, `NO_PIPELINE`, and the message names what to type. Ambiguous: exit 1, `AMBIGUOUS` |
+| `wisp run <workspace> <pipeline>` | run a pipeline of any known workspace, from any folder |
+| `wisp run <file> <pipeline>` | run a pipeline of a workspace file by path, for cron and scripts. `wisp use` is the same command. Every first word is a command: `wisp api` is not a pipeline, and fails with `UNKNOWN_COMMAND` |
+| `wisp ui [--port <port>] [--no-open] [--json]` | the web dashboard, for the person: what each workspace can run (with a diagram of each pipeline), what is running as a tree with live logs, and History. Each pipeline has a page with its plan (pipelines it needs open in place), its recent runs, how long they took and which step fails most, and a dry run; each run has its diagram and a timeline of when each step ran. It checks a file (errors, warnings, the commands it would run, what changed since it was trusted), and runs, restarts and stops pipelines, commands and containers, with the same rules as the terminal: an untrusted file never runs, and it can be trusted from the page only when a person started `wisp ui` at a terminal (never when an agent did), for exactly the version shown. The same goes for editing: workspaces, pipelines, their steps, inputs and what each step waits for, and deleting runs, as the dashboard does; a pipeline asks its questions first, and one already running asks before restarting. It listens on 127.0.0.1 only (port 4777, or the next free one) and answers only with the token in the address it prints. It keeps serving until stopped; `--json` prints `{ url, port }` first. Not for agents to run pipelines through: use `wisp run` and `wisp exec` |
+| `wisp exec [-d] [--name <name>] [--json] -- <command>` | run one command that is in no pipeline, in this folder, and keep it: History has its output and result (trigger `exec`), and it exits with the command's own code. `-d` runs it in the background, for a server: it shows in the dashboard's Running tab, `wisp logs <name>` reads it, `wisp stop <name>` stops it, and asking again while it runs starts nothing (`alreadyRunning: true`). One argument is run as written by the shell (`wisp exec "pnpm lint && pnpm test"`); several are quoted word by word. `--json` prints `{ ok, label, command, history, exitCode, output }` (the last 40 lines), or `run` with `-d` |
 | `wisp pick [workspace]` | at a terminal, choose a pipeline from a list and run it; without one it asks nothing, prints what `wisp show` would and exits 1 because nothing ran; with `--json` it prints that list as JSON and exits 0 |
 | `wisp init [--print] [--yes] [--only <pipelines>] [--empty] [--name <name>]` | write a `.wisp.json` from what the project has, at its root and one folder down: package.json and Deno; Python (Django, FastAPI, Flask, pytest, ruff, uv, poetry); Gradle and Maven (Spring Boot); Go; Rust; Rails; PHP and Laravel; .NET; Elixir and Phoenix; docker compose, Makefile, justfile, mise, Taskfile, Procfile. `--only "Check,Work on api"` keeps just those of the suggested pipelines |
 | `wisp init --personal --name <name> [--json]` | create an empty personal workspace, for what belongs to no repository; prints its file |
@@ -229,7 +236,7 @@ to approve it.**
 | `wisp history [pipeline \| id] [--log <n>] [--json]` | past runs, each step's result, duration and output; `notified: [{ url, ok, problem? }]` says which webhooks the run's notification reached |
 | `wisp history [pipeline \| id] --clear [--all]` | delete a run, a pipeline's runs, or this project's (every project's with `--all`); runs still going are kept |
 | `wisp hook <git-hook> <pipeline>` · `--list` · `--remove` | run a pipeline from a git hook |
-| `wisp ps [--all] [--json]` · `wisp logs <run> [-f] [-n <lines>] [--grep <pattern>] [--since-restart]` · `wisp stop <run> \| --all` | what Wisp has running; in `ps --json`, `restarts` counts how often a command was brought back, `lastExit` is the code it last exited with, and `gaveUp` means it stopped restarting; `--grep` keeps the lines that match (a regular expression, case ignored), `--since-restart` only its last restart and what it printed after |
+| `wisp ps [--all] [--json]` · `wisp logs <run> [-f] [-n <lines>] [--grep <pattern>] [--since-restart]` · `wisp stop <run> \| --all` | what Wisp has running; in `ps --json`, `restarts` counts how often a command was brought back, `lastExit` is the code it last exited with, `gaveUp` means it stopped restarting, and `agent` is the agent that started it; `--grep` keeps the lines that match (a regular expression, case ignored), `--since-restart` only its last restart and what it printed after |
 | `wisp scan <dir>` | find project files under a directory |
 | `wisp notify [failures\|changes\|all\|off] [--test] [--reveal] [--json]` · `wisp notify screen on\|off` · `wisp notify add <url> [workspace...]` · `wisp notify remove <url \| n> [workspace...]` | when Wisp tells the user about a run they might have missed (nobody watched it, or it took over 30s): a desktop notification (unless `screen off`: webhooks only), and every webhook for all workspaces or for the run's own (https only, or http to localhost). With no workspace, `add` is for every workspace and `remove` removes the webhook; `--json` lists `webhooks: [{ number, url, workspaces, lastDelivery }]`, `workspaces: null` meaning every one, `lastDelivery` `{ at, ok, problem? }` or null. The url is shown without its secret part; remove a webhook by its number. `--reveal` shows whole addresses: don't use it unless the user asks. `changes` tells once when a pipeline starts failing and once when it works again, for checks run from cron. The user's own setting: don't change it for them. `WISP_NOTIFY=off` silences one command |
 | `wisp doctor [--json]` | what works here, and where files live |
@@ -240,13 +247,18 @@ to approve it.**
 Run flags: `--dry-run` (show what would happen and where, change nothing), `--inline`
 (run commands attached, output here), `--detach` (run commands in the background),
 `--input name=value` (a value the pipeline asks for), `--yes` (answer yes to its question and
-take input defaults), `--json`.
+take input defaults), `--restart` (stop it and what it needs first, when it is already running or up), `--json`.
 
 ## Working with Wisp as an agent
 
 Pipelines to copy for common jobs (a dev stack, checks before a push, a deploy that asks
 first, an app on a server, a nightly backup, a check that a site is up) are at
 https://willowisp.dev/docs/use-cases.md; every docs page is Markdown at `/docs/<page>.md`.
+
+What you start through Wisp, the person sees: in the dashboard's Running tab, with its output,
+and in History. Each run and command keeps who started it as `agent`. Wisp knows Claude Code
+(`CLAUDECODE`) and Gemini CLI (`GEMINI_CLI`) from their environment; any other agent sets
+`WISP_AGENT=<its name>`.
 
 1. `wisp spec` (this), then `wisp show --json` to see what exists. In a project
    without a file, `wisp init --yes` writes one from its scripts (`--empty` for one with no
@@ -255,14 +267,19 @@ https://willowisp.dev/docs/use-cases.md; every docs page is Markdown at `/docs/<
 2. Edit `.wisp.json`. Give each pipeline a short label and a `notes` line. Keep paths
    relative.
 3. `wisp check --json`: exit code 1 means errors. Fix them until `errors` is 0.
-4. `wisp <pipeline> --dry-run --json`: confirm the plan and where each command would run.
+4. `wisp run <pipeline> --dry-run --json`: confirm the plan and where each command would run.
    Steps the file is not allowed to run yet are listed under `waitingForTrust`.
 5. If `check` shows commands waiting for trust, ask the user to run `wisp trust`.
-6. `wisp <pipeline> --inline` to run and read the output directly, or `--detach` for
+6. `wisp run <pipeline> --inline` to run and read the output directly, or `--detach` for
    servers and then `wisp logs <name>` / `wisp ps --json` / `wisp down <pipeline>`.
-7. For checks, mark each command `"finishes": true`: `wisp Check --json` gives `ok` and
+7. For checks, mark each command `"finishes": true`: `wisp run Check --json` gives `ok` and
    a `history` id, and a failed step's last 40 lines are in its `output`. For more,
    `wisp history <id> --log <n>` prints the step's whole output.
+8. For a one-off command that belongs in no pipeline (one test file, a script, a server you
+   need for a moment), use `wisp exec -- <command>` instead of your own shell, and
+   `wisp exec -d --name <name> -- <command>` for one that keeps running. The person sees
+   it in the dashboard and History, and nothing is left running that nobody knows about.
+   Stop what you started with `wisp stop <name>` when you are done.
 
 ## The TUI
 
@@ -323,7 +340,7 @@ context, `…` between the parts.
   "diff": "          {\n-           \"run\": \"./deploy.sh\",\n+           \"run\": \"./deploy.sh --force\",\n            \"finishes\": true" }] }
 ```
 
-`wisp <pipeline> --json` (and with `--dry-run`): how each step went. `history` is the run's
+`wisp run <pipeline> --json` (and with `--dry-run`): how each step went. `history` is the run's
 id (`null` for a dry run); `log` is a step's output file; a failed step has `error`
 and, when it kept its output, `output`: its last 40 lines, without colours.
 A command without `"finishes": true` keeps running in the background: its `ok` means it
@@ -339,7 +356,7 @@ started, not that it succeeded. `running` lists those, with the id for `wisp log
 ```
 
 `wisp history <id> --json`: the same steps with `stage` (when each could start), plus
-`number`, `trigger` (`cli`, `hook`, `tui` or `retry`), `startedAt` and `finishedAt`.
+`number`, `trigger` (`cli`, `hook`, `tui` or `retry`), `agent` (the agent that started it, if one did), `startedAt` and `finishedAt`.
 A run asked for by its id gives each failed step's `output` too.
 `wisp history <id> --log <n>` prints step n's output as plain text.
 
@@ -350,8 +367,10 @@ A run asked for by its id gives each failed step's `output` too.
 | `NO_PROJECT` | no `.wisp.json` above this folder, and no workspace named | `wisp init`, or name a workspace |
 | `NO_TARGET` | not in a project, and the command needs one | name a workspace (the message lists them) |
 | `NO_PIPELINE` | this project has no pipeline by that name | `wisp show` |
+| `UNKNOWN_COMMAND` | the first word is not a command (a pipeline runs with `wisp run`) | the hint says what to type |
+| `ALREADY_RUNNING` | a run of that pipeline is still in progress | wait for it (`wisp history --json` shows `running`), or run it with `--restart` |
 | `NOT_FOUND` | no workspace, or no pipeline in it, by that name | `wisp list`, `wisp show <workspace>` |
-| `AMBIGUOUS` | the name matches several pipelines, or several workspaces share it (the message lists their files) | for a pipeline, use its slug or full label; for two workspaces, run one by its file: `wisp use <file> <pipeline>`, or ask the user to rename one (`wisp list` warns about shared names) |
+| `AMBIGUOUS` | the name matches several pipelines, or several workspaces share it (the message lists their files) | for a pipeline, use its slug or full label; for two workspaces, run one by its file: `wisp run <file> <pipeline>`, or ask the user to rename one (`wisp list` warns about shared names) |
 | `NOT_TRUSTED` | the file's commands are not approved yet | ask the user to run `wisp trust` |
 | `CONFIRM_NEEDED` | the pipeline asks first | ask the user, then pass `--yes` |
 | `NEEDS_CONFIRMATION` | `wisp trust` was run without a person at a terminal | show the user what `wisp check` lists, and ask them to run `wisp trust` |

@@ -247,6 +247,16 @@ describe("editing a workspace without writing JSON", () => {
     await expect(setSlug(file, "Work on api", "deploy")).rejects.toThrow(/"Deploy" already answers to deploy/);
   });
 
+  it("makes a pipeline with a slug of its own, and refuses a bad or taken one without making it", async () => {
+    await addPipeline(file, "Deploy to production", { slug: "ship" });
+    expect(JSON.parse(await readFile(file, "utf8")).pipelines.at(-1)).toMatchObject({ label: "Deploy to production", slug: "ship" });
+    await addPipeline(file, "Lint", { slug: "lint" });
+    expect(JSON.parse(await readFile(file, "utf8")).pipelines.at(-1)).not.toHaveProperty("slug");
+    await expect(addPipeline(file, "Other", { slug: "Not a slug" })).rejects.toThrow(/lowercase letters, digits and hyphens/);
+    await expect(addPipeline(file, "Other", { slug: "ship" })).rejects.toThrow(/"Deploy to production" already answers to ship/);
+    expect((await readProjectFile(file)).workspace.pipelines.map((pipeline) => pipeline.label)).not.toContain("Other");
+  });
+
   it("writes a pipeline's notes right after its label, and drops them when cleared", async () => {
     await setPipelineNotes(file, "Work on api", "  The API with its database  ");
     expect(Object.keys(JSON.parse(await readFile(file, "utf8")).pipelines[0])).toEqual(["label", "notes", "color", "steps"]);

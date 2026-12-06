@@ -27,5 +27,9 @@
   "include": [
     "src/**/*",
     "tests/**/*"
+  ],
+  "exclude": [
+    "src/web/client/**/*",
+    "tests/web/client/**/*"
   ]
 }

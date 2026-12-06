@@ -27,7 +27,7 @@ wisp open-with terminal ghostty         # a prefix is enough
 wisp open-with terminal tmux
 ```
 
-For one run in windows, without changing the setting: `wisp acme dev --window`.
+For one run in windows, without changing the setting: `wisp run acme dev --window`.
 
 ::: tip On a server
 `tmux` suits a server: commands run in a tmux session you can attach to later with

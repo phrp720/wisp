@@ -397,6 +397,7 @@ export interface SwitchOptions {
   signal?: AbortSignal;
   /** What started it, for history: "tui", "cli", "hook", "retry". */
   trigger?: string;
+  agent?: string;
 }
 
 /** A program and its arguments, ready to spawn — no shell parsing in between. */

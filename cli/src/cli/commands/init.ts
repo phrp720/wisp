@@ -37,7 +37,7 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
       const file = await createPersonalWorkspace(name);
       if (options.json) return emitJson({ name, file, personal: true });
       console.log(`${green("✓")} created ${name} ${dim(`· ${tildify(file)}`)}`);
-      console.log(dim(`Next: add pipelines with \`wisp\` (a), or in the file. Run one from any folder with \`wisp ${slugify(name)} <pipeline>\`.`));
+      console.log(dim(`Next: add pipelines with \`wisp\` (a), or in the file. Run one from any folder with \`wisp run ${slugify(name)} <pipeline>\`.`));
       return;
     }
 
@@ -109,7 +109,7 @@ export const init: CommandDef<{ force?: boolean; yes?: boolean; print?: boolean;
       const where = cyan(relative(process.cwd(), draft.file) || draft.file);
       if (chosen.length > 0) {
         console.log(`${green("✓")} wrote ${where} ${dim(`· ${chosen.join(", ")}`)}`);
-        console.log(dim("Next: `wisp trust` to allow its commands, then `wisp` or `wisp <pipeline>`. Commit it: your team gets it too."));
+        console.log(dim("Next: `wisp trust` to allow its commands, then `wisp` or `wisp run <pipeline>`. Commit it: your team gets it too."));
       } else {
         console.log(`${green("✓")} wrote ${where} ${dim("· no pipelines yet")}`);
         console.log(dim("Next: open `wisp` and press a to add your first pipeline."));

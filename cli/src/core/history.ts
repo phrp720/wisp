@@ -29,6 +29,7 @@ export interface HistoryStep {
   /** The pipeline it belongs to, when a dependency brought it in — drawn as one group. */
   pipeline?: string;
   via?: string[];
+  offsetMs?: number;
 }
 
 /** Where a run's notification went, the address without its secret, and whether it arrived. */
@@ -49,6 +50,7 @@ export interface HistoryEntry {
   pipeline: string;
   /** What started it: "tui", "cli", "hook", "retry" — the "triggered by" of a CI run. */
   trigger?: string;
+  agent?: string;
   inputs?: Record<string, string>;
   /** The code it ran against, when the project is a git repository. */
   git?: { branch: string; commit: string; subject?: string };
@@ -180,6 +182,7 @@ async function loadHistory(): Promise<HistoryEntry[]> {
       if (item.pipeline === undefined && item.bolt !== undefined) item.pipeline = item.bolt;
       delete item.bolt;
     }
+    if (typeof entry.pipeline !== "string") entry.pipeline = "";
   }
   // Runs from before numbering get numbers by their order, oldest first, so no run reads "#?".
   const counts = new Map<string, number>();

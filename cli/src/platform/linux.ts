@@ -32,6 +32,17 @@ export const linux: Platform = {
     await systemOpen(url);
   },
 
+  async choosePath(kind, prompt, from) {
+    const start = from ? `${from}/` : "./";
+    const asked = which("zenity")
+      ? run("zenity", ["--file-selection", ...(kind === "folder" ? ["--directory"] : []), `--title=${prompt}`, `--filename=${start}`])
+      : which("kdialog")
+        ? run("kdialog", [kind === "folder" ? "--getexistingdirectory" : "--getopenfilename", from ?? ".", "--title", prompt])
+        : undefined;
+    if (!asked) throw new Error(`Choosing a ${kind} needs zenity or kdialog. Type its path instead`);
+    return (await asked.catch(() => "")).trim() || undefined;
+  },
+
   async openPath(path, options = {}) {
     const app = options.app?.trim();
     if (app) return startApp(app, [path]);

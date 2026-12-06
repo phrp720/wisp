@@ -21,5 +21,5 @@ asks before it runs:
 | A git hook | it runs without asking: you started the push |
 
 ```bash
-wisp acme deploy --yes    # from a script, when you mean it
+wisp run acme deploy --yes    # from a script, when you mean it
 ```

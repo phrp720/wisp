@@ -17,21 +17,24 @@ const sources = (here = acme): CompletionSources => ({
 const values = async (words: string[], from = sources()) => (await complete(words, from)).map((candidate) => candidate.value);
 
 describe("tab completion", () => {
-  it("offers commands, this project's pipelines and every workspace first", async () => {
+  it("offers only commands first", async () => {
     const first = await values([""]);
-    expect(first).toEqual(expect.arrayContaining(["init", "list", "completion", "work-on-api", "check", "acme", "payments-service"]));
+    expect(first).toEqual(expect.arrayContaining(["run", "init", "list", "completion", "check"]));
+    expect(first).not.toContain("work-on-api");
+    expect(first).not.toContain("acme");
+    expect(await values(["work"])).toEqual([]);
   });
 
-  it("narrows to what was typed, as slugs that need no quotes", async () => {
-    expect(await values(["pay"])).toEqual(["payments-service"]);
-    expect(await values(["work"])).toEqual(["work-on-api"]);
+  it("offers this project's pipelines and every workspace after run, as slugs that need no quotes", async () => {
+    expect(await values(["run", ""])).toEqual(expect.arrayContaining(["work-on-api", "check", "acme", "payments-service"]));
+    expect(await values(["run", "pay"])).toEqual(["payments-service"]);
+    expect(await values(["run", "work"])).toEqual(["work-on-api"]);
   });
 
-  it("offers a workspace's pipelines after its name, and nothing after a pipeline of this project", async () => {
-    expect(await values(["payments-service", ""])).toEqual(["services", "test"]);
-    expect(await values(["payments", "se"])).toEqual(["services"]);
-    expect(await values(["pay", "se"])).toEqual([]);
-    expect(await values(["work-on-api", ""])).toEqual([]);
+  it("offers a workspace's pipelines after run and its name", async () => {
+    expect(await values(["run", "payments-service", ""])).toEqual(["services", "test"]);
+    expect(await values(["run", "payments", "se"])).toEqual(["services"]);
+    expect(await values(["payments-service", ""])).toEqual([]);
   });
 
   it("knows what each command takes", async () => {
@@ -45,14 +48,16 @@ describe("tab completion", () => {
     expect(await values(["help", "a"])).toEqual(["agents"]);
   });
 
-  it("offers a command's options, and running a pipeline's when the command is implied", async () => {
+  it("offers a command's options, and none for a word that is no command", async () => {
     expect(await values(["init", "--o"])).toEqual(["--only"]);
-    expect(await values(["work-on-api", "--re"])).toEqual(["--retry"]);
+    expect(await values(["run", "work-on-api", "--ret"])).toEqual(["--retry"]);
+    expect(await values(["run", "work-on-api", "--res"])).toEqual(["--restart"]);
+    expect(await values(["work-on-api", "--re"])).toEqual([]);
   });
 
   it("works outside any project", async () => {
     const outside = { ...sources(), here: async () => undefined };
-    expect(await values([""], outside)).not.toContain("work-on-api");
-    expect(await values(["acme", ""], outside)).toEqual(["work-on-api", "check"]);
+    expect(await values(["run", ""], outside)).not.toContain("work-on-api");
+    expect(await values(["run", "acme", ""], outside)).toEqual(["work-on-api", "check"]);
   });
 });

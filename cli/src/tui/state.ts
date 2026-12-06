@@ -58,6 +58,7 @@ export type View =
   | { kind: "settings"; start?: "notifications" }
   /** Stopping a pipeline that needed others: those too, or only it? */
   | { kind: "stop-pipeline"; file: string; pipeline: string; needs: string[]; sharedWith: string[] }
+  | { kind: "already-running"; file: string; pipeline: string; what: string }
   | { kind: "setup"; suggestion: SetupSuggestion };
 
 /** Views that read the keyboard themselves: forms, the editor, confirmations. */
@@ -81,6 +82,7 @@ const TAKES_ITS_OWN_KEYS: Record<View["kind"], boolean> = {
   "run-inputs": true,
   "delete-workspace": true,
   "stop-pipeline": true,
+  "already-running": true,
   settings: true,
   setup: true,
   history: true,
@@ -158,6 +160,7 @@ export interface PaneGroup {
   title: string;
   /** The run its pipeline comes from, as History numbers it: kept here, so a filter that hides the steps keeps it. */
   number?: number;
+  agent?: string;
 }
 
 export const KIND: Record<StepKind, string> = {

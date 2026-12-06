@@ -38,12 +38,12 @@ Commit it: paths in it are relative to the file, so it works on everyone's machi
 The `label` is what you type, so keep it short: *Dev*, *Verify*, *Deploy*.
 
 ```bash
-wisp acme dev    # from any folder: the workspace, then the pipeline
-wisp dev         # inside the project
+wisp run acme dev   # from any folder: the workspace, then the pipeline
+wisp run dev        # inside the project
 ```
 
-Any whole word of the label works, and so does its slug: `wisp api` runs *Work on api*, and
-so does `wisp work-on-api`. Never part of a word, so `wisp doc` won't run *Documentation*
+Any whole word of the label works, and so does its slug: `wisp run api` runs *Work on api*, and
+so does `wisp run work-on-api`. Never part of a word, so `wisp run doc` won't run *Documentation*
 by surprise. [How Wisp reads a name](./running-pipelines#how-wisp-reads-a-name)
 
 ### A slug of its own
@@ -56,7 +56,7 @@ scripts can count on through renames:
 { "label": "Start the whole stack", "slug": "up", "steps": [] }
 ```
 
-`wisp acme up` runs it, and the words of its label still work too. In the dashboard's
+`wisp run acme up` runs it, and the words of its label still work too. In the dashboard's
 editor it's the **Slug** row, with the default shown until you type your own.
 
 Two pipelines can't answer to the same slug: `wisp check` warns, and neither runs by that
@@ -69,7 +69,7 @@ wisp rename dev "Dev stack"
 ```
 
 Steps that run it follow the new name. From the command line, the file then needs
-[`wisp trust`](./trust) again: a name decides what `wisp dev` runs.
+[`wisp trust`](./trust) again: a name decides what `wisp run dev` runs.
 
 `notes` is a line on what it does. It shows in `wisp show`, `wisp pick`, tab completion and
 the dashboard.

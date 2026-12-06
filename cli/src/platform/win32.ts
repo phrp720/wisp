@@ -62,6 +62,14 @@ export const win32: Platform = {
     await launch("rundll32", ["url.dll,FileProtocolHandler", url]);
   },
 
+  async choosePath(kind, prompt, from) {
+    const start = from ? (kind === "folder" ? `$d.SelectedPath = ${pwshQuote(from)}; ` : `$d.InitialDirectory = ${pwshQuote(from)}; `) : "";
+    const dialog = kind === "folder" ? `New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = ${pwshQuote(prompt)}; ` : `New-Object System.Windows.Forms.OpenFileDialog; $d.Title = ${pwshQuote(prompt)}; `;
+    const picked = kind === "folder" ? "$d.SelectedPath" : "$d.FileName";
+    const script = `Add-Type -AssemblyName System.Windows.Forms; $d = ${dialog}${start}if ($d.ShowDialog() -eq 'OK') { ${picked} }`;
+    return (await run("powershell", ["-NoProfile", "-STA", "-Command", script])).trim() || undefined;
+  },
+
   async openPath(path, options = {}) {
     const app = options.app?.trim();
     if (app) {

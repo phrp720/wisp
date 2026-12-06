@@ -37,7 +37,7 @@ export const pick: CommandDef<PickOptions> = {
       if (read) await show.run([read.workspace.file], { json: options.json ?? false });
       else await list.run([], { json: options.json ?? false });
       if (!options.json) {
-        console.error(dim(read ? "Nothing ran: choosing needs a terminal. Run one with `wisp <pipeline>`." : "Nothing ran: choosing needs a terminal. Run one with `wisp <workspace> <pipeline>`."));
+        console.error(dim(read ? "Nothing ran: choosing needs a terminal. Run one with `wisp run <pipeline>`." : "Nothing ran: choosing needs a terminal. Run one with `wisp run <workspace> <pipeline>`."));
         process.exitCode = 1;
       }
       return;
@@ -81,6 +81,6 @@ export const pick: CommandDef<PickOptions> = {
 
     if (process.exitCode === 1) return;
     const typed = here?.workspace.file === workspace.file ? pipelineSlug(pipeline) : `${slugify(workspace.name)} ${pipelineSlug(pipeline)}`;
-    console.log(dim(`Next time: \`wisp ${typed}\``));
+    console.log(dim(`Next time: \`wisp run ${typed}\``));
   },
 };

@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { WispError } from "../../core/errors.js";
 import { forgetHistory, getHistory, listHistory, withWorkspaceNames, type HistoryEntry } from "../../core/history.js";
 import { tildify } from "../../core/paths.js";
+import { agentName } from "../../core/system/agent.js";
 import { downPipeline, inputsFor, keepsRunning, matchPipeline, questionsFor, resolvePipeline, switchToWorkspace } from "../../core/run/index.js";
 import type { Pipeline, WorkspaceRead } from "../../core/types.js";
 import { ago, bold, cyan, dim, green, kindLabel, plural, red, title, yellow } from "../lib/format.js";
@@ -85,7 +86,7 @@ export const restart: CommandDef<{ deps?: boolean; yes?: boolean; input?: string
     if (stopped.stopped.length > 0) await new Promise((done) => setTimeout(done, 500));
 
     console.log(`${green("running")} ${title(read.workspace)} ${dim("·")} ${bold(pipeline.label)}`);
-    const result = await switchToWorkspace(read.workspace, { pipeline: pipeline.id, inputs, echo: true, watched: process.stdout.isTTY === true || process.stderr.isTTY === true, onResult: (step) => console.log(resultLine(step)) });
+    const result = await switchToWorkspace(read.workspace, { pipeline: pipeline.id, inputs, ...(agentName() ? { agent: agentName() } : {}), echo: true, watched: process.stdout.isTTY === true || process.stderr.isTTY === true, onResult: (step) => console.log(resultLine(step)) });
     if (!result.ok) process.exitCode = 1;
   },
 };
@@ -126,7 +127,7 @@ export const history: CommandDef<{ all?: boolean; log?: string; clear?: boolean;
     for (const run of entries.slice(0, 30)) {
       const mark = run.running ? cyan("●") : run.interrupted ? yellow("!") : run.ok ? green("✓") : run.cancelled ? dim("⊘") : red("✗");
       const where = here ? "" : dim(` · ${run.workspaceName}`);
-      const context = [TRIGGERS[run.trigger ?? ""], run.git ? `${run.git.branch} @ ${run.git.commit}` : ""].filter(Boolean).join(" · ");
+      const context = [run.agent ? `by ${run.agent}` : "", TRIGGERS[run.trigger ?? ""], run.git ? `${run.git.branch} @ ${run.git.commit}` : ""].filter(Boolean).join(" · ");
       const number = run.number ? dim(` #${run.number}`) : "";
       const state = run.running ? ` · running, step ${Math.min(run.steps.length + 1, run.total ?? run.steps.length + 1)} of ${run.total ?? "?"}` : run.interrupted ? " · interrupted" : run.cancelled ? " · cancelled" : "";
       const took = run.interrupted ? "" : ` · ${duration(run)}`;
@@ -150,7 +151,7 @@ async function showEntry(entry: HistoryEntry, options: { log?: string; json?: bo
   }
 
   const mark = entry.running ? cyan("running") : entry.interrupted ? yellow("interrupted") : entry.ok ? green("passed") : entry.cancelled ? dim("cancelled") : red("failed");
-  const context = [TRIGGERS[entry.trigger ?? ""] ? `from ${TRIGGERS[entry.trigger ?? ""]}` : "", entry.git ? `${entry.git.branch} @ ${entry.git.commit}` : ""].filter(Boolean).join(" · ");
+  const context = [entry.agent ? `by ${entry.agent}` : "", TRIGGERS[entry.trigger ?? ""] ? `from ${TRIGGERS[entry.trigger ?? ""]}` : "", entry.git ? `${entry.git.branch} @ ${entry.git.commit}` : ""].filter(Boolean).join(" · ");
   console.log(`${mark} ${bold(entry.pipeline)} ${dim(`· ${entry.workspaceName} · ${new Date(entry.startedAt).toLocaleString()}${entry.interrupted ? "" : ` · ${duration(entry)}`}${context ? ` · ${context}` : ""}`)}`);
   if (entry.inputs) console.log(dim(`  with ${Object.entries(entry.inputs).map(([name, value]) => `${name}=${value}`).join(" ")}`));
   entry.steps.forEach((step, index) => {
@@ -203,7 +204,7 @@ async function currentNames(entries: HistoryEntry[]): Promise<HistoryEntry[]> {
   return withWorkspaceNames(entries, new Map(reads.map((read) => [read.workspace.file, read.workspace.name])));
 }
 
-const TRIGGERS: Record<string, string> = { tui: "the dashboard", cli: "the command line", hook: "a git hook", retry: "a retry" };
+const TRIGGERS: Record<string, string> = { tui: "the dashboard", cli: "the command line", hook: "a git hook", retry: "a retry", exec: "wisp exec", ui: "the web page" };
 
 function duration(entry: HistoryEntry): string {
   const ms = Math.max(0, (entry.running ? Date.now() : Date.parse(entry.finishedAt)) - Date.parse(entry.startedAt));
@@ -240,7 +241,7 @@ export const hook: CommandDef<{ remove?: boolean; list?: boolean; force?: boolea
         const text = await readFile(join(dir, file), "utf8").catch(() => "");
         if (!text.includes(MARKER)) continue;
         found += 1;
-        const pipeline = /wisp use '[^']*' '([^']*)'/.exec(text)?.[1] ?? "?";
+        const pipeline = /wisp (?:use|run) '[^']*' '([^']*)'/.exec(text)?.[1] ?? "?";
         console.log(`  ${bold(file)} ${dim("→")} ${pipeline}`);
       }
       if (found === 0) console.log(dim("No Wisp hooks here. `wisp hook pre-push verify` adds one."));
@@ -273,7 +274,7 @@ export const hook: CommandDef<{ remove?: boolean; list?: boolean; force?: boolea
     const script = `#!/bin/sh
 ${MARKER} — \`wisp hook ${name} --remove\` takes it out.
 command -v wisp >/dev/null 2>&1 || { echo "wisp is not on PATH — install it, or remove this hook: .git/hooks/${name}" >&2; exit 1; }
-WISP_TRIGGER=hook exec wisp use '${here.workspace.file.replace(/'/g, `'\\''`)}' '${pipeline.label.replace(/'/g, `'\\''`)}' --yes
+WISP_TRIGGER=hook exec wisp run '${here.workspace.file.replace(/'/g, `'\\''`)}' '${pipeline.label.replace(/'/g, `'\\''`)}' --yes
 `;
     await mkdir(dir, { recursive: true });
     await writeFile(path, script, "utf8");

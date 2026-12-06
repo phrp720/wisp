@@ -1,8 +1,8 @@
 # Running pipelines
 
 ```bash
-wisp acme dev       # from any folder: the workspace, then the pipeline
-wisp dev            # inside the project, the pipeline is enough
+wisp run acme dev   # from any folder: the workspace, then the pipeline
+wisp run dev        # inside the project, the pipeline is enough
 wisp pick           # choose from a list
 wisp                # the dashboard: ⏎ runs the selected one
 ```
@@ -12,18 +12,20 @@ returns once everything is up.
 
 ## How Wisp reads a name
 
-- **One word is a pipeline of the project you're in,** and only of that project. When it
+- **After `wisp run`, one word is a pipeline of the project you're in,** and only of that project. When it
   isn't one there, nothing runs, and Wisp says what to type instead, like
-  `Elsewhere: wisp shop deploy`.
+  `Elsewhere: wisp run shop deploy`.
 - **Two words are a workspace and one of its pipelines,** from any folder.
 - **A name can be** the full label in quotes (`"Work on api"`), its slug (`work-on-api`), or
   any whole word of it that only one pipeline has (`api`). Never part of a word: `doc`
   doesn't run *Documentation*.
 - **When several match,** Wisp lists them and runs nothing.
-- **When two workspaces share a name,** like two projects called *Acme*, `wisp acme dev` lists
-  both files and runs nothing. Run one by its file, `wisp use ~/work/acme/.wisp.json dev`, or
+- **When two workspaces share a name,** like two projects called *Acme*, `wisp run acme dev` lists
+  both files and runs nothing. Run one by its file, `wisp run ~/work/acme/.wisp.json dev`, or
   give one another name. `wisp list` and the dashboard point out shared names.
-- **A pipeline named like a command** (`list`, `check`) runs with `wisp use list`.
+- **Every first word is a command,** so a pipeline can have any name, even `list` or
+  `check`: `wisp run list`. `wisp dev` on its own is not a pipeline: Wisp says to type
+  `wisp run dev`. `wisp use` still works the same as `wisp run`, for older scripts.
 
 `wisp show acme` lists a workspace's pipelines with their slugs, and tab completion fills
 them in.
@@ -36,7 +38,7 @@ runs the selected one, `esc` cancels. `wisp pick acme` lists one workspace's.
 ## Before you run it
 
 ```bash
-wisp acme deploy --dry-run
+wisp run acme deploy --dry-run
 ```
 
 Shows what it would do, and where each command would run, without changing anything.
@@ -53,6 +55,18 @@ For one run:
 | `--detach` | everything in the background, even if your settings say windows |
 
 To change the default, see [Settings](./settings).
+
+## Running it again
+
+A pipeline never runs on top of itself.
+
+- **Still running** (its run hasn't finished): at a terminal and in the dashboard, Wisp asks
+  whether to restart it or leave it. A script or an agent gets `ALREADY_RUNNING` and nothing runs.
+- **Already up** (everything it keeps running is up): at a terminal and in the dashboard, Wisp asks
+  the same. A script runs it as usual, and what's up is left alone.
+- **Partly up**: it runs, and starts what isn't up.
+
+`wisp run dev --restart` stops it, and the pipelines it needs, then runs it fresh, without asking.
 
 ## Stopping
 

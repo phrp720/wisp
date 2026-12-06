@@ -33,6 +33,7 @@ export interface Run {
   pipeline?: string;
   /** The run in history that started it. */
   historyId?: string;
+  agent?: string;
   /** 0 until a window's shell has written its PID file. */
   pid: number;
   pidFile?: string;
@@ -185,7 +186,13 @@ export async function tidyState(options: { ceiling?: number; newFileMs?: number;
   const fresh = options.newFileMs ?? NEW_FILE_MS;
   const now = options.now ?? Date.now();
   const runs = await listRuns();
-  const history = await listHistory().catch(() => []);
+  const saved = await readJson(join(stateDir(), "history.json")).then(
+    (parsed) => parsed === undefined || Array.isArray((parsed as { runs?: unknown }).runs),
+    () => false,
+  );
+  if (!saved) return [];
+  const history = await listHistory().catch(() => undefined);
+  if (!history) return [];
   const listed = new Set(runs.map((run) => run.id));
   const running = new Set(runs.filter((run) => run.alive).map((run) => run.id));
   const pointedTo = new Set(history.flatMap((entry) => entry.steps.flatMap((step) => (step.log ? [step.log] : []))));
@@ -289,6 +296,7 @@ export interface RunInfo {
   pipeline?: string;
   /** The run in history that started it — how the Running list says "#4". */
   historyId?: string;
+  agent?: string;
 }
 
 export interface StartRequest extends RunInfo {
@@ -390,6 +398,7 @@ function info(request: RunInfo): RunInfo {
     asset: request.asset,
     ...(request.pipeline ? { pipeline: request.pipeline } : {}),
     ...(request.historyId ? { historyId: request.historyId } : {}),
+    ...(request.agent ? { agent: request.agent } : {}),
   };
 }
 
@@ -548,6 +557,7 @@ export async function restartRun(run: RunStatus): Promise<StartResult> {
     asset: run.asset,
     ...(run.pipeline ? { pipeline: run.pipeline } : {}),
     ...(run.historyId ? { historyId: run.historyId } : {}),
+    ...(run.agent ? { agent: run.agent } : {}),
     invocation: run.invocation,
   });
 }

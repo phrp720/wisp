@@ -36,17 +36,17 @@ export const list: CommandDef<{ json?: boolean }> = {
             ? green(" ✓")
             : yellow(read.trust === "stale" ? " ! changed" : " ! untrusted")
           : "";
-      // What to type for it from any folder: `wisp payments-service`, or `wisp payments-service <pipeline>`.
+      // What to type for it from any folder: `wisp run payments-service <pipeline>`.
       console.log(`${current} ${title(workspace)} ${cyan(slugify(workspace.name))}  ${counts(workspace)}  ${where}${trust}`);
     }
 
     for (const failure of unreadable) console.log(`${red("✗")} ${dim(tildify(failure.file))} ${failure.error}`);
     for (const shared of sharedNames(reads.map((read) => read.workspace))) {
       const same = reads.filter((read) => slugify(read.workspace.name) === shared);
-      console.log(yellow(`\n! ${same.length} workspaces are called ${same[0]?.workspace.name}, so \`wisp ${shared} …\` can't tell them apart.`));
-      console.log(dim(`  Give one another name (e on it in the dashboard), or run it by its file: \`wisp use ${tildify(same[0]?.workspace.file ?? "")} <pipeline>\`.`));
+      console.log(yellow(`\n! ${same.length} workspaces are called ${same[0]?.workspace.name}, so \`wisp run ${shared} …\` can't tell them apart.`));
+      console.log(dim(`  Give one another name (e on it in the dashboard), or run it by its file: \`wisp run ${tildify(same[0]?.workspace.file ?? "")} <pipeline>\`.`));
     }
-    console.log(dim("\n`wisp show <name>` lists a workspace's pipelines · `wisp <name> <pipeline>` runs one, from any folder · `wisp pick <name>` chooses"));
+    console.log(dim("\n`wisp show <name>` lists a workspace's pipelines · `wisp run <name> <pipeline>` runs one, from any folder · `wisp pick <name>` chooses"));
   },
 };
 

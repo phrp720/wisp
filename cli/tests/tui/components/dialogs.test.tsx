@@ -35,6 +35,7 @@ describe("the trust panel for a file that changed since it was trusted", () => {
     const app = panel({ read: shop("stale"), loadChanges: async () => changed(before, after) });
     await eventually(() => expect(app.lastFrame()).toMatch(/lines 1–\d+ of 81 · ↑↓ scroll/));
     expect(app.lastFrame()).toContain("- line 0");
+    await tick();
     app.stdin.write(ARROW_DOWN);
     await tick();
     app.stdin.write(ARROW_DOWN);

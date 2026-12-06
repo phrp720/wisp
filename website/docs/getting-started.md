@@ -46,9 +46,9 @@ you've allowed that exact file. [Why](./trust)
 ## 4. Run it
 
 ```bash
-wisp acme dev    # from any folder: the workspace, then the pipeline
-wisp dev         # inside the project, the pipeline is enough
-wisp             # the dashboard
+wisp run acme dev   # from any folder: the workspace, then the pipeline
+wisp run dev        # inside the project, the pipeline is enough
+wisp                # the dashboard
 ```
 
 Servers keep running in the background. `wisp ps` lists them and `wisp down dev` stops

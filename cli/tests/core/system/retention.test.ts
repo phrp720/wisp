@@ -57,6 +57,24 @@ describe("a log kept to its cap", () => {
 });
 
 describe("tidying what Wisp keeps", () => {
+  it("reads a History entry with no pipeline name rather than failing on all of them, and keeps its logs", async () => {
+    await file(join(stateDir(), "history", "aaaaaaaaaaaa", "1.log"), "built\n", 48);
+    const { pipeline: _pipeline, ...nameless } = historyRun("aaaaaaaaaaaa", [join(stateDir(), "history", "aaaaaaaaaaaa", "1.log")]);
+    await writeFile(join(stateDir(), "history.json"), JSON.stringify({ version: 1, runs: [nameless, historyRun("cccccccccccc", [])] }));
+    expect((await listHistory()).map((entry) => entry.id)).toEqual(["aaaaaaaaaaaa", "cccccccccccc"]);
+    await tidyState();
+    expect(existsSync(join(stateDir(), "history", "aaaaaaaaaaaa", "1.log"))).toBe(true);
+  });
+
+  it("deletes nothing while History can't be read, rather than taking it for empty", async () => {
+    await file(join(stateDir(), "history", "aaaaaaaaaaaa", "1.log"), "built\n", 48);
+    await file(join(logs(), "bbbbbbbbbbbb.log"), "served\n", 48);
+    await writeFile(join(stateDir(), "history.json"), '{"version": 1, "runs": [');
+    expect(await tidyState()).toEqual([]);
+    expect(existsSync(join(stateDir(), "history", "aaaaaaaaaaaa", "1.log"))).toBe(true);
+    expect(existsSync(join(logs(), "bbbbbbbbbbbb.log"))).toBe(true);
+  });
+
   it("keeps a log while Running lists it or History points to it, and deletes it after", async () => {
     await file(join(logs(), "live.log"), "serving", 48);
     await file(join(logs(), "listed.log"), "done", 48);

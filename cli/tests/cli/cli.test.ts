@@ -5,47 +5,52 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { describe, expect, it, vi } from "vitest";
 
-import { withImplicitUse } from "../../src/cli/lib/argv.js";
+import { readArgv } from "../../src/cli/lib/argv.js";
 import { COMMANDS, verbs } from "../../src/cli/lib/commands.js";
 import { fail, register, usageErrorJson } from "../../src/cli/lib/define.js";
 import { WispError } from "../../src/core/errors.js";
-import { COMMAND_WORDS, shortest } from "../../src/cli/lib/render.js";
+import { shortest } from "../../src/cli/lib/render.js";
 import { SPEC } from "../../src/cli/spec.js";
 import { VERSION } from "../../src/cli/version.js";
 
 const argv = (...args: string[]) => ["node", "wisp", ...args];
 
-describe("withImplicitUse", () => {
+describe("readArgv", () => {
   const commands = verbs();
 
-  it("reads an unknown first word as a pipeline", () => {
-    expect(withImplicitUse(argv("api"), commands)).toEqual(argv("use", "api"));
-    expect(withImplicitUse(argv("api", "--dry-run"), commands)).toEqual(argv("use", "api", "--dry-run"));
+  it("refuses a first word that is no command, and says how to run it as a pipeline", () => {
+    expect(() => readArgv(argv("api"), commands)).toThrow(expect.objectContaining({ code: "UNKNOWN_COMMAND", message: '"api" isn\'t a command', hint: expect.stringContaining("`wisp run api`") }));
+    expect(() => readArgv(argv("acme", "Work on api", "--dry-run"), commands)).toThrow(expect.objectContaining({ hint: expect.stringContaining('`wisp run acme "Work on api"`') }));
+  });
+
+  it("runs a pipeline with run, and with use as before", () => {
+    expect(readArgv(argv("run", "api"), commands)).toEqual(argv("run", "api"));
+    expect(readArgv(argv("use", "./infra/.wisp.json", "db"), commands)).toEqual(argv("use", "./infra/.wisp.json", "db"));
   });
 
   it("reads `wisp help agents` as the reference for agents, not help about a command", () => {
-    expect(withImplicitUse(argv("help", "agents"), commands)).toEqual(argv("spec"));
-    expect(withImplicitUse(argv("agents"), commands)).toEqual(argv("agents"));
-    expect(withImplicitUse(argv("help", "use"), commands)).toEqual(argv("use", "--help"));
+    expect(readArgv(argv("help", "agents"), commands)).toEqual(argv("spec"));
+    expect(readArgv(argv("agents"), commands)).toEqual(argv("agents"));
+    expect(readArgv(argv("help", "run"), commands)).toEqual(argv("run", "--help"));
   });
 
   it("reads a bare `wisp help` as the help", () => {
-    expect(withImplicitUse(argv("help"), commands)).toEqual(argv("--help"));
+    expect(readArgv(argv("help"), commands)).toEqual(argv("--help"));
   });
 
   it("reads `wisp help all` as the help with every command", () => {
-    expect(withImplicitUse(argv("help", "all"), commands)).toEqual(argv("--help"));
+    expect(readArgv(argv("help", "all"), commands)).toEqual(argv("--help"));
   });
 
   it("reads bare `wisp --json` as `wisp status --json`", () => {
-    expect(withImplicitUse(argv("--json"), commands)).toEqual(argv("status", "--json"));
-    expect(withImplicitUse(argv("list", "--json"), commands)).toEqual(argv("list", "--json"));
+    expect(readArgv(argv("--json"), commands)).toEqual(argv("status", "--json"));
+    expect(readArgv(argv("list", "--json"), commands)).toEqual(argv("list", "--json"));
   });
 
     it("leaves commands, flags and bare wisp alone", () => {
-    expect(withImplicitUse(argv("list"), commands)).toEqual(argv("list"));
-    expect(withImplicitUse(argv("--help"), commands)).toEqual(argv("--help"));
-    expect(withImplicitUse(argv(), commands)).toEqual(argv());
+    expect(readArgv(argv("list"), commands)).toEqual(argv("list"));
+    expect(readArgv(argv("--help"), commands)).toEqual(argv("--help"));
+    expect(readArgv(argv(), commands)).toEqual(argv());
   });
 });
 
@@ -77,7 +82,7 @@ describe("commands", () => {
 
   it("keep the everyday list short", () => {
     expect(COMMANDS.filter((command) => command.group === "everyday").map((command) => command.name)).toEqual([
-      "use",
+      "run",
       "pick",
       "init",
       "trust",
@@ -105,18 +110,12 @@ describe("shortest", () => {
   it("suggests a pipeline's own slug first", () => {
     const pipelines = [{ id: "a", label: "Start the whole stack", slug: "up", steps: [] }, { id: "b", label: "Check", slug: "check", steps: [] }];
     expect(shortest(pipelines[0]!, pipelines)).toBe("up");
-    expect(shortest(pipelines[1]!, pipelines, true)).toBe("use check");
+    expect(shortest(pipelines[1]!, pipelines)).toBe("check");
   });
 
-  it("never suggests a command's name to type on its own", () => {
+  it("suggests a command's name too, since it goes after `wisp run`", () => {
     const pipelines = ["Check", "Run the checks", "Work on api"].map((label) => ({ id: label, label, steps: [] }));
-    expect(shortest(pipelines[0]!, pipelines, true)).toBe("use check");
     expect(shortest(pipelines[0]!, pipelines)).toBe("check");
-    expect(shortest(pipelines[1]!, pipelines, true)).toBe("checks");
-  });
-
-  it("knows every word that names a command", () => {
-    expect([...COMMAND_WORDS].sort()).toEqual([...verbs()].sort());
   });
 });
 
@@ -135,7 +134,7 @@ describe("spec", () => {
   });
 
   it("mentions every command", () => {
-    for (const command of COMMANDS.filter((entry) => entry.name !== "use" && entry.name !== "open-with")) {
+    for (const command of COMMANDS.filter((entry) => entry.name !== "open-with")) {
       expect(SPEC).toContain(`wisp ${command.name}`);
     }
   });

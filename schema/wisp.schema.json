@@ -36,7 +36,7 @@
     },
     "pipelines": {
       "type": "array",
-      "description": "What you run: 'Dev', 'Verify', 'Deploy'. Each pipeline is a list of steps, run with `wisp <workspace> <pipeline>` from any folder.",
+      "description": "What you run: 'Dev', 'Verify', 'Deploy'. Each pipeline is a list of steps, run with `wisp run <workspace> <pipeline>` from any folder.",
       "items": {
         "$ref": "#/$defs/pipeline"
       }
@@ -494,7 +494,7 @@
         "label": {
           "type": "string",
           "minLength": 1,
-          "description": "What you type to run it, so keep it short. Its slug or any whole word of it runs it: `wisp api` runs \"Work on api\". Say more in `notes`.",
+          "description": "What you type to run it, so keep it short. Its slug or any whole word of it runs it: `wisp run api` runs \"Work on api\". Say more in `notes`.",
           "examples": [
             "Deploy",
             "Work on api"
@@ -503,7 +503,7 @@
         "slug": {
           "type": "string",
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-          "description": "What scripts, cron lines and git hooks type to run it, like `wisp acme up`. Left out, it is made from the label and changes with it; one set here stays when the label changes.",
+          "description": "What scripts, cron lines and git hooks type to run it, like `wisp run acme up`. Left out, it is made from the label and changes with it; one set here stays when the label changes.",
           "examples": [
             "up",
             "deploy-prod"

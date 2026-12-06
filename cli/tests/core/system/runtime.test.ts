@@ -255,7 +255,7 @@ describe("matchWorkspace", () => {
       error = caught;
     }
     expect(error).toMatchObject({ code: "AMBIGUOUS", message: '"acme" matches several workspaces: Acme (/dev/acme/.wisp.json), Acme (/work/acme/.wisp.json)' });
-    expect((error as { hint: string }).hint).toContain("`wisp use /dev/acme/.wisp.json <pipeline>`");
+    expect((error as { hint: string }).hint).toContain("`wisp run /dev/acme/.wisp.json <pipeline>`");
   });
 });
 

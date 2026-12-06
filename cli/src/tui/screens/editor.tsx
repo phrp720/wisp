@@ -321,7 +321,7 @@ export function PipelineEditor({ file, pipeline, workspace, others, adding = fal
         <Form
           key={`name:${session}`}
           title="Name"
-          intro="What you type to run it, so keep it short: any whole word of it runs it, like `wisp api`."
+          intro="What you type to run it, so keep it short: any whole word of it runs it, like `wisp run api`."
           fields={[{ key: "label", label: "Name", required: true, placeholder: "Deploy" }]}
           initial={{ label }}
           submitLabel="Save"

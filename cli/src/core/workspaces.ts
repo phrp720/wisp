@@ -5,6 +5,7 @@ import { loadConfig } from "./config.js";
 import { WispError, describe } from "./errors.js";
 import { tildify, workspacesDir } from "./paths.js";
 import { readProjectFile, type ReadOptions } from "./project/index.js";
+import { slugify } from "./text/slug.js";
 import type { Workspace, WorkspaceRead } from "./types.js";
 
 /** A workspace file Wisp knows about but could not read. */
@@ -125,7 +126,7 @@ export function resolveWorkspace<T extends { workspace: Workspace } | Workspace>
     throw new WispError(
       `"${query}" matches several workspaces: ${names}`,
       "AMBIGUOUS",
-      `Run one by its file, like \`wisp use ${first} <pipeline>\`, or give one of them another name: e on it in the dashboard, or its "name" in the file.`,
+      `Run one by its file, like \`wisp run ${first} <pipeline>\`, or give one of them another name: e on it in the dashboard, or its "name" in the file.`,
     );
   }
 
@@ -181,10 +182,4 @@ export function pipelineSlug(pipeline: { label: string; slug?: string | undefine
   return pipeline.slug || slugify(pipeline.label);
 }
 
-export function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+export { slugify } from "./text/slug.js";

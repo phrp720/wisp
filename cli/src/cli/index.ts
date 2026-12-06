@@ -4,7 +4,7 @@ import { Command } from "commander";
 import { securePrivateFolders } from "../core/paths.js";
 import { status } from "./commands/status.js";
 import { dim } from "./lib/format.js";
-import { withImplicitUse } from "./lib/argv.js";
+import { readArgv } from "./lib/argv.js";
 import { COMMANDS, setupCommands, verbs } from "./lib/commands.js";
 import { fail, register, reportUsageErrorsAsJson } from "./lib/define.js";
 import { quietOnClosedPipe } from "./lib/pipes.js";
@@ -62,7 +62,7 @@ program.addHelpText(
   `
 ${dim("In a project with a .wisp.json:")}
 ${dim("  wisp            open the dashboard: every workspace, its pipelines, ⏎ to run")}
-${dim("  wisp api        run its api pipeline")}
+${dim("  wisp run api    run its api pipeline")}
 ${dim("  wisp init       give a project a .wisp.json")}
 
 ${helpAll ? "" : `${dim(`More commands: \`wisp help all\` adds ${setupCommands().join(", ")}.`)}\n`}${dim("AI agents: run `wisp help agents` for the full reference. Most commands take --json.")}
@@ -86,5 +86,9 @@ if (process.argv[2] === "__complete") {
 } else {
   if (process.argv.includes("--json")) reportUsageErrorsAsJson(program);
   await securePrivateFolders().catch(() => undefined);
-  program.parseAsync(withImplicitUse(process.argv, verbs())).catch(fail);
+  try {
+    await program.parseAsync(readArgv(process.argv, verbs()));
+  } catch (error) {
+    fail(error);
+  }
 }

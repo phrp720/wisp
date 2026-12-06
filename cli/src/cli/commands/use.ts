@@ -1,7 +1,7 @@
 import { recordProject } from "../../core/config.js";
 import { listHistory, type HistoryEntry } from "../../core/history.js";
 import { WispError } from "../../core/errors.js";
-import { matchPipeline, planRetry, resolvePipeline, runPlan, switchToWorkspace, type PlannedStep } from "../../core/run/index.js";
+import { alreadyRunning, downPipeline, matchPipeline, planRetry, resolvePipeline, runPlan, switchToWorkspace, type PlannedStep } from "../../core/run/index.js";
 import { beforeRun } from "../lib/ask.js";
 import type { RunMode, SwitchOptions, SwitchResult, SwitchTarget, TargetResult, Workspace } from "../../core/types.js";
 import { bold, cyan, dim, green, kindLabel, plural, red, title, yellow } from "../lib/format.js";
@@ -14,6 +14,7 @@ import { trustProject } from "../../core/trust.js";
 import { waitingForTrust } from "../../core/waiting.js";
 import { slugify, pipelineSlug } from "../../core/workspaces.js";
 import { Prompter } from "../lib/prompt.js";
+import { agentName } from "../../core/system/agent.js";
 
 export interface UseOptions {
   dryRun?: boolean;
@@ -21,6 +22,7 @@ export interface UseOptions {
   detach?: boolean;
   window?: boolean;
   retry?: boolean;
+  restart?: boolean;
   skipUntrusted?: boolean;
   yes?: boolean;
   input?: string[];
@@ -28,8 +30,8 @@ export interface UseOptions {
 }
 
 export const use: CommandDef<UseOptions> = {
-  name: "use",
-  aliases: ["run"],
+  name: "run",
+  aliases: ["use"],
   summary: "Run a pipeline: start what it lists, in the order it lists it",
   args: [
     ["[workspace]", "workspace name; omitted uses this directory's project"],
@@ -41,16 +43,19 @@ export const use: CommandDef<UseOptions> = {
     ["-w, --window", "run commands in terminal windows (or tmux windows, inside tmux)"],
     ["-d, --detach", "run commands in the background, even if you chose a terminal"],
     ["-r, --retry", "run again only what failed last time — and what that kept from running"],
+    ["--restart", "already running or up: stop it, and the pipelines it needs, then run it again"],
     ["--skip-untrusted", "run only what the file is allowed to, skipping what waits for `wisp trust`"],
     ["--input <name=value>", "a value the pipeline asks for, like --input env=staging; once for each", []],
     ["-y, --yes", "don't ask: answer yes, and take each input's default"],
     ["--json", "print the result as JSON"],
   ],
   examples: [
-    "wisp api                  # a pipeline of this project: `use` is implied",
-    "wisp acme api             # a pipeline of another workspace, from any folder",
-    "wisp api --dry-run        # what would happen, and where",
-    "wisp api --detach         # commands in the background, on a server",
+    "wisp run api                 # a pipeline of this project",
+    "wisp run acme api            # a pipeline of another workspace, from any folder",
+    "wisp run ./infra/.wisp.json db  # a pipeline of a file, for cron and scripts",
+    "wisp run api --dry-run       # what would happen, and where",
+    "wisp run api --detach        # commands in the background, on a server",
+    "wisp run api --restart       # it is up already: stop it and start it again",
   ],
 
   async run([first, second], options) {
@@ -64,7 +69,7 @@ export const use: CommandDef<UseOptions> = {
       const prefix = workspaceRef ? `${workspaceRef} ` : "";
       throw new WispError(
         workspace.pipelines.length > 0
-          ? `Name a pipeline of ${workspace.name}: ${workspace.pipelines.map((entry) => `\`wisp ${prefix}${pipelineSlug(entry)}\``).join(", ")}`
+          ? `Name a pipeline of ${workspace.name}: ${workspace.pipelines.map((entry) => `\`wisp run ${prefix}${pipelineSlug(entry)}\``).join(", ")}`
           : `${workspace.name} has no pipelines yet`,
         "NO_PIPELINE",
       );
@@ -102,6 +107,36 @@ export const use: CommandDef<UseOptions> = {
       }
     }
 
+    let restart = options.restart ?? false;
+    if (!options.dryRun && !options.retry && !restart) {
+      const named = pipelineLabel(workspace, pipeline);
+      const state = await alreadyRunning(workspace, named);
+      if (state.inProgress || state.fullyUp) {
+        const what = state.inProgress
+          ? `is still running${state.inProgress.number ? ` (run #${state.inProgress.number})` : ""}`
+          : `is already up${state.up.length > 0 ? `: ${state.up.join(", ")}` : ""}`;
+        const terminal = !options.json && !options.yes && process.stdin.isTTY === true && process.stdout.isTTY === true;
+        if (!terminal && state.inProgress) {
+          throw new WispError(`"${named}" ${what}`, "ALREADY_RUNNING", `Wait for it to finish, or run it with --restart to stop it and start again.`);
+        }
+        if (terminal) {
+          console.log(yellow(`! "${named}" ${what}.`));
+          const prompt = new Prompter();
+          let yes = false;
+          try {
+            yes = await prompt.confirm("Restart it? No leaves it as it is");
+          } finally {
+            prompt.close();
+          }
+          if (!yes) {
+            console.log(dim(`Left it running. \`wisp ps\` shows what is up, \`wisp run ${slugify(named)} --restart\` restarts it.`));
+            return;
+          }
+          restart = true;
+        }
+      }
+    }
+
     const last = options.retry ? await lastRun(workspace, pipelineLabel(workspace, pipeline)) : undefined;
     if (last && (options.input ?? []).length > 0) throw new WispError("A retry runs with the values its run had: leave out --input", "INVALID_INPUT");
     const inputs = await beforeRun(workspace, resolvePipeline(workspace, pipeline), options, last ? (last.inputs ?? {}) : undefined);
@@ -109,6 +144,12 @@ export const use: CommandDef<UseOptions> = {
       console.log(dim("Nothing ran."));
       process.exitCode = 1;
       return;
+    }
+
+    if (restart && !options.dryRun) {
+      const down = await downPipeline(workspace, resolvePipeline(workspace, pipeline), { deps: true });
+      if (!options.json) console.log(`${green("down")} ${title(workspace)} ${dim("·")} ${bold(pipelineLabel(workspace, pipeline))} ${dim(`— ${plural(down.stopped.length, "command")} stopped`)}`);
+      if (down.stopped.length > 0) await new Promise((done) => setTimeout(done, 500));
     }
 
     // Remembered when you run it, so it can be listed and run from anywhere after.
@@ -129,6 +170,7 @@ export const use: CommandDef<UseOptions> = {
     const runOptions: SwitchOptions = {
       // A git hook says so in its environment; anything else typed this.
       trigger: process.env["WISP_TRIGGER"] ?? "cli",
+      ...(agentName() ? { agent: agentName() } : {}),
       dryRun: options.dryRun ?? false,
       inputs,
       watched: json || process.stdout.isTTY === true || process.stderr.isTTY === true,
@@ -223,7 +265,7 @@ export const use: CommandDef<UseOptions> = {
     } else if (!result.ok) {
       const next = [
         result.historyId ? `\`wisp history ${result.historyId}\`` : "",
-        failedAt && result.historyId ? `\`wisp ${workspaceRef ? `${workspaceRef} ` : ""}${slugify(name)} --retry\` runs only what failed` : "",
+        failedAt && result.historyId ? `\`wisp run ${workspaceRef ? `${workspaceRef} ` : ""}${slugify(name)} --retry\` runs only what failed` : "",
       ].filter(Boolean);
       console.error(`\n${red("✗")} ${bold(name)} ${failedAt ? `failed at ${failedAt.label}` : "was stopped"}${next.length > 0 ? dim(` · ${next.join(" · ")}`) : ""}`);
       process.exitCode = 1;
@@ -234,7 +276,7 @@ export const use: CommandDef<UseOptions> = {
 };
 
 function pipelineLabel(workspace: Workspace, ref: string): string {
-  // The pipeline's own name, not the word typed for it: `wisp api` runs "Work on api".
+  // The pipeline's own name, not the word typed for it: `wisp run api` runs "Work on api".
   const exact = workspace.pipelines.find((pipeline) => pipeline.id === ref || pipeline.label === ref);
   if (exact) return exact.label;
   return matchPipeline(workspace, ref).pipeline?.label ?? ref;
